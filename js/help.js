@@ -215,28 +215,27 @@ const Help = (() => {
   /* ---------------- Glosario con buscador ---------------- */
 
   function openGlossary() {
-    const host = document.createElement('div');
+    UI.openGlossary();
+  }
+
+  function renderGlossary(container) {
     const list = () => Object.values(TERMS);
     const paint = q => {
       const needle = (q || '').trim().toLowerCase();
       const rows = list().filter(t => !needle || (t.name + ' ' + t.text).toLowerCase().includes(needle));
-      host.querySelector('#gl-list').innerHTML = rows.length
-        ? rows.map(t => `<dt>${esc(t.name)}</dt><dd>${esc(t.text)}${t.example ? ` <em>Ejemplo: ${esc(t.example)}</em>` : ''}</dd>`).join('')
-        : '<p class="text-muted">No hay términos con esa búsqueda.</p>';
+      container.querySelector('#gl-list').innerHTML = rows.length
+        ? rows.map(t => `<article class="glossary-card"><h3>${esc(t.name)}</h3><p>${esc(t.text)}</p>${t.example ? `<p class="glossary-example"><strong>Ejemplo:</strong> ${esc(t.example)}</p>` : ''}</article>`).join('')
+        : '<div class="empty-state"><h3>Sin resultados</h3><p>Prueba con otra palabra.</p></div>';
     };
-    host.innerHTML = `
-      <input type="search" id="gl-search" class="search-input" style="width:100%; margin-bottom:var(--space-3);" placeholder="Buscar: reserva, récord, volumen…" aria-label="Buscar en el glosario">
-      <dl class="glossary-list" id="gl-list"></dl>
+    container.innerHTML = `
+      <div class="section-header"><div><h2 class="section-title">Glosario de entrenamiento</h2><p class="text-muted">Consulta qué significa cada término sin salir de tu trabajo.</p></div></div>
+      <section class="glossary-section">
+        <label class="glossary-search-wrap"><span>Buscar término</span><input type="search" id="gl-search" class="search-input" placeholder="Reserva, récord, volumen…" aria-label="Buscar en el glosario"></label>
+        <div class="glossary-list" id="gl-list"></div>
+      </section>
       <p class="text-muted" style="font-size:var(--fs-xs); margin-top:var(--space-3);">Para la tabla de reserva y esfuerzo (RIR ↔ RPE), usa el botón "📏 Guía" al registrar un entrenamiento.</p>`;
-    UI.openModal({
-      title: '❓ Glosario',
-      bodyEl: host,
-      hideFooter: true,
-      onOpen: () => {
-        paint('');
-        host.querySelector('#gl-search').addEventListener('input', e => paint(e.target.value));
-      }
-    });
+    paint('');
+    container.querySelector('#gl-search').addEventListener('input', e => paint(e.target.value));
   }
 
   /* ---------------- Guía de bienvenida ---------------- */
@@ -306,5 +305,5 @@ const Help = (() => {
     return true;
   }
 
-  return { TERMS, term, init, openGlossary, startTour, maybeStartTour };
+  return { TERMS, term, init, openGlossary, renderGlossary, startTour, maybeStartTour };
 })();

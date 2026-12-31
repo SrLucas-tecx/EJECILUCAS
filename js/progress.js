@@ -87,7 +87,17 @@ const Progress = (() => {
           <div class="stat-card"><span>Registros</span><strong>${logs.length}</strong></div>
         </div>
 
+        <section class="progress-focus">
+          <div><h3>Enfoque del progreso</h3><p class="text-muted">Pequeños pasos, grandes resultados.</p></div>
+          <div class="t16-box" role="img" aria-label="Animación de Fuerza, Técnica, Constancia y Progreso">
+            <div class="t16-spot">
+              <b>Fuerza</b><b>Técnica</b><b>Constancia</b><b>Progreso</b>
+            </div>
+          </div>
+        </section>
+
         ${beforeAfterMarkup(c)}
+        ${activityMapMarkup(c)}
 
         <div class="chart-card" style="margin-top:var(--space-4);">
           <div class="metric-controls">
@@ -131,10 +141,128 @@ const Progress = (() => {
       container.querySelector('#pg-export-excel').addEventListener('click', () => exportExcel(c));
 
       wireBeforeAfter(container, c, paint);
+      wireActivityMap(container, c);
       renderMainChart(c, metric, strengthExerciseId);
     };
 
     paint();
+  }
+
+  /* ---------------- Mapa de actividad muscular ---------------- */
+
+  function currentWeekDates() {
+    const today = new Date(Utils.todayISO() + 'T12:00:00');
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = new Date(monday);
+      date.setDate(monday.getDate() + i);
+      return date;
+    });
+  }
+
+  function isoLocalDate(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function activityMapMarkup(c) {
+    const dates = currentWeekDates();
+    const todayISO = Utils.todayISO();
+    const logs = Routines.logsOf(c.id);
+    const start = isoLocalDate(dates[0]);
+    const end = isoLocalDate(dates[6]);
+    const weekLogs = logs.filter(l => l.date >= start && l.date <= end);
+    const trainedDates = new Set(weekLogs.map(l => l.date));
+    const initial = trainedDates.has(todayISO) ? todayISO : (weekLogs.map(l => l.date).sort().pop() || todayISO);
+
+    return `
+      <section class="activity-map-card" data-client="${c.id}" data-selected-date="${initial}">
+        <div class="activity-map-header">
+          <div><h3>Mapa muscular</h3><p class="text-muted">Activa por entrenamientos registrados esta semana.</p></div>
+          <div class="activity-week" id="activity-week">
+            ${dates.map(date => {
+              const iso = isoLocalDate(date);
+              const isToday = iso === todayISO;
+              const active = iso === initial;
+              const label = date.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '').slice(0, 3);
+              return `<button type="button" class="activity-day ${active ? 'active' : ''} ${trainedDates.has(iso) ? 'trained' : ''}" data-date="${iso}" title="${Utils.formatDate(iso)}">
+                <span>${label}</span><strong>${date.getDate()}${trainedDates.has(iso) ? ' <small>⚡</small>' : ''}</strong>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="activity-map-grid">
+          <div class="activity-map-stage" id="activity-map-stage"></div>
+          <aside class="activity-detail" id="activity-detail">
+            <h4>Selecciona un músculo</h4>
+            <p class="text-muted">Toca una zona coloreada para ver los ejercicios realizados.</p>
+          </aside>
+        </div>
+      </section>`;
+  }
+
+  function wireActivityMap(root, c) {
+    const card = root.querySelector('.activity-map-card');
+    if (!card) return;
+
+    const paint = selectedDate => {
+      card.dataset.selectedDate = selectedDate;
+      card.querySelectorAll('.activity-day').forEach(button => {
+        button.classList.toggle('active', button.dataset.date === selectedDate);
+      });
+
+      const logs = Routines.logsOf(c.id).filter(l => l.date === selectedDate);
+      const activations = {};
+      const exercisesByMuscle = {};
+
+      logs.forEach(log => {
+        (log.entries || []).forEach(entry => {
+          const exercise = Exercises.get(entry.exerciseId);
+          if (!exercise) return;
+          const setCount = (entry.sets || []).length;
+          (exercise.muscles || []).forEach(id => {
+            activations[id] = Math.min(3, (activations[id] || 0) + Math.max(1, setCount));
+            (exercisesByMuscle[id] ||= []).push(exercise);
+          });
+          (exercise.secondary || []).forEach(id => {
+            activations[id] = Math.min(3, (activations[id] || 0) + 1);
+            (exercisesByMuscle[id] ||= []).push(exercise);
+          });
+        });
+      });
+
+      const detail = card.querySelector('#activity-detail');
+      const stage = card.querySelector('#activity-map-stage');
+
+      Object.keys(activations).forEach(id => {
+        activations[id] = activations[id] >= 6 ? 3 : activations[id] >= 3 ? 2 : 1;
+      });
+
+      MuscleMap.renderActivity(stage, {
+        activations,
+        onSelect: id => renderActivityDetail(detail, id, exercisesByMuscle[id] || [])
+      });
+    };
+
+    card.querySelectorAll('.activity-day').forEach(button => {
+      button.addEventListener('click', () => paint(button.dataset.date));
+    });
+
+    paint(card.dataset.selectedDate);
+  }
+
+  function renderActivityDetail(detail, muscleId, exercises) {
+    const title = MuscleMap.muscleLabel(muscleId);
+    const unique = [...new Map(exercises.map(ex => [ex.id, ex])).values()];
+    detail.innerHTML = `
+      <h4>${Utils.escapeHtml(title)}</h4>
+      ${unique.length
+        ? unique.map(ex => `<div class="activity-exercise"><strong>${Utils.escapeHtml(ex.name)}</strong><span>${Utils.escapeHtml(ex.equipment || 'Sin equipo')}</span></div>`).join('')
+        : '<p class="text-muted">Sin ejercicios registrados para este músculo en el día seleccionado.</p>'}
+    `;
   }
 
   /* ---------------- Antes / Después ---------------- */

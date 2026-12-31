@@ -267,91 +267,40 @@ const MuscleMap = (() => {
     return { getSelected: () => selected.slice() };
   }
 
-  // Imagen de fondo + tamaño natural (viewBox) + zonas clicables por género/vista.
-  // Las imágenes de referencia se guardan en assets/imagenes.
-  // Nota: las zonas son deliberadamente generosas (con margen extra) — el mapa es
-  // para EJEMPLIFICAR qué músculo se trabaja, no un diagrama médico de precisión,
-  // así que se prioriza que sea fácil de tocar sobre que el borde calce exacto.
-  const ASSETS = {
-    male: {
-      front: {
-        src: 'assets/imagenes/Frente_H.png', w: 501, h: 900,
-        zones: [
-          ['hombro-frontal', 'ellipse', { cx: 138, cy: 146, rx: 46, ry: 42 }],
-          ['hombro-frontal', 'ellipse', { cx: 363, cy: 146, rx: 46, ry: 42 }],
-          ['pecho', 'rect', { x: 147, y: 108, w: 207, h: 108, rx: 29 }],
-          ['biceps', 'rect', { x: 40, y: 149, w: 104, h: 166, rx: 25 }],
-          ['biceps', 'rect', { x: 358, y: 149, w: 104, h: 166, rx: 25 }],
-          ['antebrazo', 'rect', { x: 3, y: 292, w: 106, h: 136, rx: 21 }],
-          ['antebrazo', 'rect', { x: 392, y: 292, w: 106, h: 136, rx: 21 }],
-          ['abdomen', 'rect', { x: 184, y: 198, w: 134, h: 149, rx: 19 }],
-          ['oblicuos', 'rect', { x: 154, y: 198, w: 49, h: 149, rx: 15 }],
-          ['oblicuos', 'rect', { x: 299, y: 198, w: 49, h: 149, rx: 15 }],
-          ['cuadriceps', 'rect', { x: 164, y: 350, w: 94, h: 220, rx: 23 }],
-          ['cuadriceps', 'rect', { x: 242, y: 350, w: 94, h: 220, rx: 23 }]
-        ]
-      },
-      back: {
-        src: 'assets/imagenes/Espalada_H.png', w: 478, h: 899,
-        zones: [
-          ['trapecio', 'rect', { x: 165, y: 75, w: 148, h: 90, rx: 22 }],
-          ['hombro-posterior', 'ellipse', { cx: 134, cy: 146, rx: 44, ry: 42 }],
-          ['hombro-posterior', 'ellipse', { cx: 344, cy: 146, rx: 44, ry: 42 }],
-          ['espalda', 'rect', { x: 147, y: 141, w: 184, h: 203, rx: 25 }],
-          ['triceps', 'rect', { x: 42, y: 149, w: 98, h: 166, rx: 24 }],
-          ['triceps', 'rect', { x: 338, y: 149, w: 98, h: 166, rx: 24 }],
-          ['espalda-baja', 'rect', { x: 167, y: 324, w: 145, h: 80, rx: 18 }],
-          ['gluteos', 'rect', { x: 154, y: 390, w: 170, h: 85, rx: 25 }],
-          ['isquiotibiales', 'rect', { x: 159, y: 455, w: 90, h: 161, rx: 20 }],
-          ['isquiotibiales', 'rect', { x: 229, y: 455, w: 90, h: 161, rx: 20 }],
-          ['pantorrillas', 'rect', { x: 164, y: 644, w: 79, h: 171, rx: 18 }],
-          ['pantorrillas', 'rect', { x: 235, y: 644, w: 79, h: 171, rx: 18 }]
-        ]
-      }
-    },
-    female: {
-      front: {
-        src: 'assets/imagenes/Frente_M.png', w: 300, h: 900,
-        zones: [
-          ['hombro-frontal', 'ellipse', { cx: 80, cy: 172, rx: 32, ry: 31 }],
-          ['hombro-frontal', 'ellipse', { cx: 216, cy: 172, rx: 32, ry: 31 }],
-          ['pecho', 'rect', { x: 85, y: 142, w: 130, h: 92, rx: 20 }],
-          ['biceps', 'rect', { x: 23, y: 167, w: 72, h: 147, rx: 18 }],
-          ['biceps', 'rect', { x: 203, y: 167, w: 72, h: 147, rx: 18 }],
-          ['antebrazo', 'rect', { x: 3, y: 294, w: 68, h: 114, rx: 16 }],
-          ['antebrazo', 'rect', { x: 228, y: 294, w: 68, h: 114, rx: 16 }],
-          ['abdomen', 'rect', { x: 100, y: 215, w: 100, h: 130, rx: 16 }],
-          ['oblicuos', 'rect', { x: 82, y: 215, w: 38, h: 130, rx: 12 }],
-          ['oblicuos', 'rect', { x: 180, y: 215, w: 38, h: 130, rx: 12 }],
-          ['cuadriceps', 'rect', { x: 88, y: 356, w: 70, h: 185, rx: 18 }],
-          ['cuadriceps', 'rect', { x: 142, y: 356, w: 70, h: 185, rx: 18 }]
-        ]
-      },
-      back: {
-        src: 'assets/imagenes/Espalda_M.png', w: 305, h: 900,
-        zones: [
-          ['trapecio', 'rect', { x: 91, y: 100, w: 126, h: 68, rx: 18 }],
-          ['hombro-posterior', 'ellipse', { cx: 81, cy: 174, rx: 32, ry: 31 }],
-          ['hombro-posterior', 'ellipse', { cx: 222, cy: 174, rx: 32, ry: 31 }],
-          ['espalda', 'rect', { x: 84, y: 148, w: 139, h: 176, rx: 20 }],
-          ['triceps', 'rect', { x: 25, y: 169, w: 73, h: 149, rx: 18 }],
-          ['triceps', 'rect', { x: 208, y: 169, w: 73, h: 149, rx: 18 }],
-          ['espalda-baja', 'rect', { x: 99, y: 304, w: 109, h: 77, rx: 16 }],
-          ['gluteos', 'rect', { x: 85, y: 359, w: 137, h: 85, rx: 22 }],
-          ['isquiotibiales', 'rect', { x: 91, y: 424, w: 68, h: 176, rx: 18 }],
-          ['isquiotibiales', 'rect', { x: 146, y: 424, w: 68, h: 176, rx: 18 }],
-          ['pantorrillas', 'rect', { x: 95, y: 643, w: 62, h: 157, rx: 16 }],
-          ['pantorrillas', 'rect', { x: 150, y: 643, w: 62, h: 157, rx: 16 }]
-        ]
-      }
-    }
+  const SASHA_ASSETS = {
+    male: 'assets/imagenes/male-body.svg',
+    female: 'assets/imagenes/female-body.svg'
   };
 
-  function zoneMarkup([id, shape, attrs]) {
-    const attrStr = Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ');
-    const tag = shape === 'ellipse' ? 'ellipse' : 'rect';
-    return `<g class="mm-zone" data-muscle="${id}"><${tag} ${attrStr}/><title>${muscleLabel(id)}</title></g>`;
+  function loadSashaAsset(gender) {
+    if (window.SashaBodyAssets && window.SashaBodyAssets[gender]) {
+      return Promise.resolve(window.SashaBodyAssets[gender]);
+    }
+    return fetch(SASHA_ASSETS[gender]).then(response => {
+      if (!response.ok) throw new Error(`No se pudo cargar el mapa: ${response.status}`);
+      return response.text();
+    });
   }
+
+  const SASHA_TO_EJERCILUCAS = {
+    'lower-chest': 'pecho',
+    'upper-chest': 'pecho',
+    'triceps': 'triceps',
+    'side-delts': 'hombro-frontal',
+    'rear-delts': 'hombro-posterior',
+    'front-delts': 'hombro-frontal',
+    'biceps': 'biceps',
+    'lats': 'espalda',
+    'forearms': 'antebrazo',
+    'abs': 'abdomen',
+    'obliques': 'oblicuos',
+    'hamstrings': 'isquiotibiales',
+    'quads': 'cuadriceps',
+    'glutes': 'gluteos',
+    'traps': 'trapecio',
+    'calves': 'pantorrillas',
+    'lower-back': 'espalda-baja'
+  };
 
   /**
    * Renderiza el mapa muscular dentro de `container`.
@@ -383,29 +332,69 @@ const MuscleMap = (() => {
     const canvas = container.querySelector('#mm-canvas');
 
     function paintCanvas() {
-      const data = ASSETS[gender][view];
-      canvas.style.aspectRatio = `${data.w} / ${data.h}`;
-      canvas.innerHTML = `
-        <img src="${data.src}" class="mm-img" alt="Silueta ${gender === 'male' ? 'masculina' : 'femenina'} ${view === 'front' ? 'frontal' : 'posterior'}">
-        <svg class="mm-svg" viewBox="0 0 ${data.w} ${data.h}" preserveAspectRatio="xMidYMid meet">
-          ${data.zones.map(zoneMarkup).join('')}
-        </svg>`;
-      canvas.querySelectorAll('.mm-zone').forEach(z => {
-        z.addEventListener('click', () => {
-          const id = z.dataset.muscle;
-          if (!multi) selected.length = 0;
-          const i = selected.indexOf(id);
-          if (i >= 0) selected.splice(i, 1); else selected.push(id);
+      canvas.style.aspectRatio = '365 / 614';
+      canvas.innerHTML = '<div class="mm-loading"><span></span><small>Cargando mapa anatómico</small></div>';
+
+      loadSashaAsset(gender)
+        .then(svgText => {
+          const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+          const svg = parsed.documentElement;
+          if (svg.nodeName.toLowerCase() !== 'svg') throw new Error('Activo anatómico inválido');
+
+          svg.setAttribute('class', 'mm-svg mm-sasha-svg');
+          svg.removeAttribute('role');
+          svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+          svg.setAttribute('aria-label', `Silueta ${gender === 'male' ? 'masculina' : 'femenina'} ${view === 'front' ? 'frontal' : 'posterior'}`);
+
+          const nestedViews = Array.from(svg.querySelectorAll(':scope > svg'));
+          nestedViews.forEach((nested, index) => {
+            const isFront = index === 0 || nested.getAttribute('x') === '0';
+            nested.style.display = (view === 'front' ? isFront : !isFront) ? '' : 'none';
+          });
+          svg.setAttribute('viewBox', view === 'front' ? '0 -14 365 628' : '395 -14 365 628');
+
+          svg.querySelectorAll('[data-muscle]').forEach(path => {
+            const ejId = SASHA_TO_EJERCILUCAS[path.dataset.muscle];
+            if (!ejId) {
+              path.style.display = 'none';
+              return;
+            }
+            path.dataset.ejMuscle = ejId;
+            path.setAttribute('role', 'button');
+            path.setAttribute('tabindex', '0');
+            path.setAttribute('aria-label', muscleLabel(ejId));
+
+            const toggle = () => {
+              if (!multi) selected.length = 0;
+              const i = selected.indexOf(ejId);
+              if (i >= 0) selected.splice(i, 1); else selected.push(ejId);
+              paintZones();
+              onToggle(ejId, selected.slice());
+            };
+            path.addEventListener('click', toggle);
+            path.addEventListener('keydown', event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                toggle();
+              }
+            });
+          });
+
+          canvas.innerHTML = '';
+          canvas.appendChild(document.importNode(svg, true));
           paintZones();
-          onToggle(id, selected.slice());
+        })
+        .catch(() => {
+          canvas.innerHTML = '<div class="mm-loading mm-load-error"><small>No se pudo cargar el mapa anatómico</small></div>';
         });
-      });
-      paintZones();
     }
 
     function paintZones() {
       canvas.querySelectorAll('.mm-zone').forEach(z => {
         z.classList.toggle('is-selected', selected.includes(z.dataset.muscle));
+      });
+      canvas.querySelectorAll('[data-ej-muscle]').forEach(path => {
+        path.classList.toggle('is-selected', selected.includes(path.dataset.ejMuscle));
       });
       const legend = container.querySelector('#mm-legend');
       legend.innerHTML = selected.length
@@ -437,11 +426,71 @@ const MuscleMap = (() => {
     return { getSelected: () => selected.slice() };
   }
 
+  function renderActivity(container, options = {}) {
+    const gender = options.gender || 'male';
+    const activations = options.activations || {};
+    const onSelect = options.onSelect || (() => {});
+    let selected = options.selected || null;
+
+    container.innerHTML = '<div class="mm-loading"><span></span><small>Cargando mapa anatómico</small></div>';
+
+    loadSashaAsset(gender)
+      .then(svgText => {
+        const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+        const svg = parsed.documentElement;
+        if (svg.nodeName.toLowerCase() !== 'svg') throw new Error('Activo anatómico inválido');
+
+        svg.setAttribute('class', 'mm-svg mm-sasha-svg mm-activity-svg');
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        svg.setAttribute('aria-label', 'Mapa muscular de actividad');
+
+        svg.querySelectorAll('[data-muscle]').forEach(path => {
+          const ejId = SASHA_TO_EJERCILUCAS[path.dataset.muscle];
+          if (!ejId) {
+            path.style.display = 'none';
+            return;
+          }
+          path.dataset.ejMuscle = ejId;
+          path.setAttribute('role', 'button');
+          path.setAttribute('tabindex', '0');
+          path.setAttribute('aria-label', muscleLabel(ejId));
+
+          const level = Math.min(3, Math.max(0, Number(activations[ejId]) || 0));
+          path.classList.toggle('is-activity', level > 0);
+          path.classList.toggle('is-selected', selected === ejId);
+          path.dataset.activityLevel = String(level);
+
+          const toggle = () => {
+            selected = ejId;
+            svg.querySelectorAll('[data-ej-muscle]').forEach(p => p.classList.toggle('is-selected', p.dataset.ejMuscle === ejId));
+            onSelect(ejId);
+          };
+          path.addEventListener('click', toggle);
+          path.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              toggle();
+            }
+          });
+        });
+
+        container.innerHTML = '';
+        container.appendChild(document.importNode(svg, true));
+      })
+      .catch(() => {
+        container.innerHTML = '<div class="mm-loading mm-load-error"><small>No se pudo cargar el mapa anatómico</small></div>';
+      });
+  }
+
+  function toEjercilucasId(sashaId) {
+    return SASHA_TO_EJERCILUCAS[sashaId] || null;
+  }
+
   return {
     MUSCLES, SIZES, get MUSCLE_GROUPS() { return groups(); },
     muscleLabel, groups, groupList, allMuscles, sizeOf, isLarge, isVisible, usage,
     addMuscle, updateMuscle, removeMuscle, restoreMuscle, replaceInExercises,
     addGroup, renameGroup, removeGroup, migrate,
-    render, renderFieldPicker
+    render, renderActivity, renderFieldPicker, toEjercilucasId
   };
 })();

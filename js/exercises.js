@@ -270,11 +270,11 @@ const Exercises = (() => {
         </div>
         <div class="field field-wide">
           <span>Músculo principal</span>
-          <div id="f-map-primary" class="mf-panel"></div>
+          <div id="f-map-primary" class="mm-panel"></div>
         </div>
         <div class="field field-wide">
           <span>Músculos secundarios (opcional)</span>
-          <div id="f-map-secondary" class="mf-panel"></div>
+          <div id="f-map-secondary" class="mm-panel"></div>
         </div>
       </div>`;
 
@@ -283,11 +283,11 @@ const Exercises = (() => {
     formHost.innerHTML = body;
 
     const renderPickers = () => {
-      MuscleMap.renderFieldPicker(document.getElementById('f-map-primary'), {
+      MuscleMap.render(document.getElementById('f-map-primary'), {
         selected: selectedMuscles, multi: true,
         onToggle: (id, sel) => { selectedMuscles = sel; }
       });
-      MuscleMap.renderFieldPicker(document.getElementById('f-map-secondary'), {
+      MuscleMap.render(document.getElementById('f-map-secondary'), {
         selected: selectedSecondary, multi: true,
         onToggle: (id, sel) => { selectedSecondary = sel; }
       });

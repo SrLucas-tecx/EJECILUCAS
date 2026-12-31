@@ -11,6 +11,7 @@ const UI = (() => {
     rutinas: 'Rutinas de entrenamiento',
     alimentacion: 'Alimentación',
     progreso: 'Progreso',
+    glosario: 'Glosario',
     ajustes: 'Ajustes'
   };
 
@@ -44,6 +45,7 @@ const UI = (() => {
     if (tab === 'rutinas') return Routines.renderPage(container);
     if (tab === 'alimentacion') return Nutrition.renderPage(container);
     if (tab === 'progreso') return Progress.renderPage(container);
+    if (tab === 'glosario') return renderGlossary(container);
     if (tab === 'ajustes') return renderSettings(container);
   }
 
@@ -348,9 +350,16 @@ const UI = (() => {
     });
   }
 
-  /* ---------------- Glosario (el contenido vive en help.js) ---------------- */
+  /* ---------------- Glosario (sección independiente) ---------------- */
 
-  function openGlossary() { Help.openGlossary(); }
+  function renderGlossary(container) {
+    Help.renderGlossary(container);
+  }
+
+  function openGlossary() {
+    closeModal();
+    switchTab('glosario');
+  }
 
   function bootstrapAfterDataChange() {
     State.init();
