@@ -1,0 +1,20 @@
+ARCHIVOS QUE SE PUEDEN CAMBIAR PARA REHACER LA INTERFAZ
+
+index.html
+css/styles.css
+css/theme-amigable.css
+
+js/app.js
+js/ui.js
+js/help.js
+js/clients.js
+js/exercises.js
+js/gyms.js
+js/routines.js
+js/templates.js
+js/nutrition.js
+js/progress.js
+js/backup.js
+js/charts.js
+js/muscleMap.js
+js/muscleManager.js

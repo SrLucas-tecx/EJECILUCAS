@@ -11,10 +11,7 @@ const Templates = (() => {
   /* ---------------- Reglas de hipertrofia ---------------- */
 
   const DEFAULT_TEMPO = '3-1-1';   // bajada 3 s, pausa 1 s, subida 1 s
-  const REPS = { compuesto: '6-10', aislamiento: '10-15', aislamientoAmplio: '12-20' };
-  // Músculos que toleran bien rangos altos de repeticiones (deltoide lateral y pantorrillas)
-  const WIDE_RANGE = ['hombro-lateral', 'pantorrillas'];
-
+  // Las repeticiones y la reserva ya no son fijas: salen del método y del objetivo del cliente (methods.js)
 
   /* ---------------- Plantillas ---------------- */
 
@@ -37,6 +34,15 @@ const Templates = (() => {
         { name: 'Cuerpo completo A', slots: [C('cuadriceps', 4), C('pecho', 4), C('espalda', 4), A('hombro-lateral', 3), A('biceps', 3), A('triceps', 3)] },
         { name: 'Cuerpo completo B', slots: [C('isquiotibiales', 4), C('gluteos', 3), C('hombro-frontal', 3), C('espalda', 4), A('pecho', 3), A('abdomen', 3), A('pantorrillas', 3)] },
         { name: 'Cuerpo completo C', slots: [C('cuadriceps', 4), C('pecho', 4), C('espalda', 4), A('isquiotibiales', 3), A('hombro-lateral', 3), A('biceps', 3), A('triceps', 3), A('pantorrillas', 3)] }
+      ]
+    },
+    {
+      id: 'fuerza5x5', name: 'Fuerza base 5 × 5 (Full Body)', short: 'Fuerza', method: '5x5',
+      description: 'Tres sesiones de cuerpo completo con compuestos en 5 series de 5 repeticiones: una base de fuerza sencilla. Trae el método 5 × 5 ya elegido.',
+      days: [
+        { name: 'Fuerza A', slots: [C('cuadriceps', 5), C('pecho', 5), C('espalda', 5), A('abdomen', 3)] },
+        { name: 'Fuerza B', slots: [C('cuadriceps', 5), C('hombro-frontal', 5), C('isquiotibiales', 5), A('abdomen', 3)] },
+        { name: 'Fuerza C', slots: [C('cuadriceps', 5), C('pecho', 5), C('espalda', 5), A('pantorrillas', 3)] }
       ]
     },
     {
@@ -159,105 +165,351 @@ const Templates = (() => {
     tension: {
       label: 'Poleas y máquinas primero',
       hint: 'Prioriza la tensión constante en todo el recorrido; después van mancuernas y barra.'
+    },
+    compuestos: {
+      label: 'Compuestos libres primero (fuerza)',
+      hint: 'Prioriza barra y mancuernas para mover cargas altas; después máquinas y poleas.'
+    },
+    seguridad: {
+      label: 'Seguridad articular',
+      hint: 'Prioriza máquinas y poleas, con recorridos guiados y estables; deja la barra y lo avanzado para el final.'
+    },
+    variedad: {
+      label: 'Variedad máxima',
+      hint: 'Elige entre las opciones equivalentes sin un orden fijo, para que cada rutina se vea distinta. El botón 🎲 de la vista previa cambia el resultado.'
+    },
+    dominados: {
+      label: 'Los que el cliente ya domina',
+      hint: 'Prioriza los ejercicios que ya ha registrado más veces. Sin historial, funciona como "Principiante primero".'
     }
   };
 
   const DIFF = { principiante: 0, intermedio: 1, avanzado: 2 };
   const EQ_ORDER = ['Máquina', 'Mancuernas', 'Polea', 'Barra', 'Kettlebell', 'Disco o mancuerna', 'Peso corporal', 'Bandas'];
+  const FREE_ORDER = { 'Barra': 0, 'Mancuernas': 1, 'Kettlebell': 1, 'Disco o mancuerna': 2, 'Peso corporal': 3, 'Máquina': 4, 'Polea': 4, 'Bandas': 5 };
+  const SAFE_ORDER = { 'Máquina': 0, 'Polea': 1, 'Mancuernas': 2, 'Peso corporal': 3, 'Bandas': 3, 'Kettlebell': 4, 'Disco o mancuerna': 4, 'Barra': 5 };
+
+  // Número estable entre 0 y 1 a partir de un texto: así la misma entrada con la misma semilla da siempre lo mismo
+  function hash01(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+    return (h >>> 0) / 4294967296;
+  }
 
   // Menor puntaje = se elige antes
-  function rankOf(ex, priority) {
+  function rankOf(ex, ctx) {
     const diff = DIFF[ex.difficulty] ?? 1;
     const eq = EQ_ORDER.indexOf(ex.equipment);
     const eqIdx = eq < 0 ? EQ_ORDER.length : eq;
-    if (priority === 'tension') return [['Polea', 'Máquina'].includes(ex.equipment) ? 0 : 1, diff, eqIdx];
+    const p = ctx.priority === 'dominados' && !ctx.history.size ? 'principiante' : ctx.priority;
+    if (p === 'tension') return [['Polea', 'Máquina'].includes(ex.equipment) ? 0 : 1, diff, eqIdx];
+    if (p === 'compuestos') return [FREE_ORDER[ex.equipment] ?? 6, diff, eqIdx];
+    if (p === 'seguridad') return [diff >= 2 ? 1 : 0, SAFE_ORDER[ex.equipment] ?? 6, diff];
+    if (p === 'variedad') return [0];
+    if (p === 'dominados') return [-(ctx.history.get(ex.id) || 0), diff, eqIdx];
     return [diff, eqIdx, 0];
   }
 
-  function compare(a, b, priority) {
-    const ra = rankOf(a, priority), rb = rankOf(b, priority);
+  function compare(a, b, ctx, slotKey) {
+    let ra = rankOf(a, ctx), rb = rankOf(b, ctx);
+    if (ctx.seed > 0) { ra = ra.slice(0, 1); rb = rb.slice(0, 1); }   // con una variante, solo cuenta el criterio principal y el resto se baraja
     for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i];
+    if (ctx.seed > 0 || ctx.priority === 'variedad') {
+      return hash01(`${ctx.seed}|${slotKey}|${a.id}`) - hash01(`${ctx.seed}|${slotKey}|${b.id}`);
+    }
     return a.name.localeCompare(b.name, 'es');
   }
 
-  /* ---------------- Generador ---------------- */
+  /* ---------------- Contexto y generador ---------------- */
 
-  function pick(slot, pool, allowed, priority, uses) {
+  const cloneTpl = tpl => ({ ...tpl, days: tpl.days.map(d => ({ ...d, slots: d.slots.map(s => ({ ...s })) })) });
+
+  function makeCtx(opts) {
+    const o = opts || {};
+    const excluded = new Set(o.excluded || []);   // ejercicios que el entrenador marcó para evitar con este cliente
+    const history = new Map();
+    if (o.priority === 'dominados' && o.clientId) {
+      Storage.all('workoutLogs').filter(l => l.clientId === o.clientId)
+        .forEach(l => l.entries.forEach(e => history.set(e.exerciseId, (history.get(e.exerciseId) || 0) + 1)));
+    }
+    const equipment = EQUIPMENT_PROFILES[o.equipment] ? o.equipment : 'gym';
+    return {
+      equipment, allowed: EQUIPMENT_PROFILES[equipment].allowed,
+      priority: PRIORITIES[o.priority] ? o.priority : 'principiante',
+      method: o.method || 'tradicional', goal: o.goal || '', level: DIFF[o.level] !== undefined ? o.level : '',
+      minutes: Number(o.minutes) || 0, supersets: !!o.supersets, seed: Number(o.seed) || 0,
+      fixed: o.fixed || [], clientId: o.clientId || null,
+      excluded, history, pool: Exercises.all().filter(ex => !excluded.has(ex.id))
+    };
+  }
+
+  function whyText(slot, ex, ctx, relaxed, rotated) {
+    const comp = Exercises.mechanicOf(ex) === 'compuesto';
+    const bits = [`${comp ? 'Compuesto' : 'Aislamiento'} para ${MuscleMap.muscleLabel(slot.muscle).toLowerCase()}.`];
+    const p = ctx.priority === 'dominados' && !ctx.history.size ? 'principiante' : ctx.priority;
+    if (p === 'principiante') bits.push(`Dificultad ${(Exercises.DIFFICULTY[ex.difficulty] || ex.difficulty || '').toLowerCase()}: prioridad "principiante primero".`);
+    if (p === 'tension') bits.push(['Polea', 'Máquina'].includes(ex.equipment) ? `${ex.equipment}: tensión constante en todo el recorrido.` : 'No hay polea ni máquina para este hueco: se usó la mejor opción disponible.');
+    if (p === 'compuestos') bits.push(`${ex.equipment}: ${['Barra', 'Mancuernas', 'Kettlebell', 'Disco o mancuerna'].includes(ex.equipment) ? 'peso libre para mover cargas altas' : 'no hay peso libre para este hueco, se usó la mejor opción'}.`);
+    if (p === 'seguridad') bits.push(`${ex.equipment}: ${['Máquina', 'Polea'].includes(ex.equipment) ? 'recorrido guiado y estable para cuidar las articulaciones' : 'la opción más estable que hay para este hueco'}.`);
+    if (p === 'variedad') bits.push('Elegido entre opciones equivalentes para dar variedad.');
+    if (p === 'dominados') bits.push(ctx.history.get(ex.id) ? `Lo ha registrado ${ctx.history.get(ex.id)} ${ctx.history.get(ex.id) === 1 ? 'vez' : 'veces'} con este cliente.` : 'Aún no lo ha registrado con este cliente.');
+    if (rotated) bits.push('Se rotó para no repetir el ejercicio de otro día.');
+    if (relaxed) bits.push(`No hay ejercicios de ${slot.mech} de este músculo con el equipo elegido: se usó uno de ${Exercises.mechanicOf(ex)}.`);
+    return bits.join(' ');
+  }
+
+  function pick(slot, ctx, uses, slotKey) {
     // Se omiten los ejercicios por tiempo y las planchas (son isométricos: no se miden en repeticiones)
     const isometric = ex => /^plancha/i.test(ex.name.trim());
-    const fits = ex => ex.muscles.includes(slot.muscle) && !ex.measureByTime && !isometric(ex) && (!allowed || allowed.includes(ex.equipment));
-    let cands = pool.filter(ex => fits(ex) && Exercises.mechanicOf(ex) === slot.mech);
-    if (!cands.length) cands = pool.filter(fits);          // sin ese tipo con este equipo: se acepta el otro
+    const fits = ex => ex.muscles.includes(slot.muscle) && !ex.measureByTime && !isometric(ex) && (!ctx.allowed || ctx.allowed.includes(ex.equipment));
+    let cands = ctx.pool.filter(ex => fits(ex) && Exercises.mechanicOf(ex) === slot.mech);
+    let relaxed = false;
+    if (!cands.length) { cands = ctx.pool.filter(fits); relaxed = true; }   // sin ese tipo con este equipo: se acepta el otro
     if (!cands.length) return null;
-    cands.sort((a, b) => compare(a, b, priority));
+    if (ctx.level === 'principiante') {                                     // a un principiante no se le asignan ejercicios avanzados si hay alternativa
+      const easy = cands.filter(ex => ex.difficulty !== 'avanzado');
+      if (easy.length) cands = easy;
+    }
+    cands.sort((a, b) => compare(a, b, ctx, slotKey));
     // Variedad: se prefiere el ejercicio menos usado en lo que va de la rutina (así Empuje A y B no repiten)
-    let best = cands[0], bestUses = uses.get(best.id) || 0;
-    cands.forEach(ex => { const u = uses.get(ex.id) || 0; if (u < bestUses) { best = ex; bestUses = u; } });
-    return best;
+    let best = cands[0], bestUses = uses.get(best.id) || 0, rotated = false;
+    cands.forEach(ex => { const u = uses.get(ex.id) || 0; if (u < bestUses) { best = ex; bestUses = u; rotated = true; } });
+    return { ex: best, why: whyText(slot, best, ctx, relaxed, rotated) };
   }
 
-  // Series objetivo de un ejercicio: reps por tipo y reserva (RIR) 0-3.
-  // Compuestos: reserva 2 y la última serie con 1. Aislamiento: reserva 1 y las últimas series al fallo (0).
-  function makeSets(slot, ex) {
-    const mech = Exercises.mechanicOf(ex);
-    const n = slot.sets;
-    const reps = mech === 'compuesto' ? REPS.compuesto : (WIDE_RANGE.includes(slot.muscle) ? REPS.aislamientoAmplio : REPS.aislamiento);
-    return Array.from({ length: n }, (_, i) => {
-      let rir;
-      if (mech === 'compuesto') rir = i === n - 1 ? 1 : 2;
-      else rir = i >= (n >= 3 ? n - 2 : n - 1) ? 0 : 1;
-      return { reps, weight: '', rir, side: 'ambos' };
+  // Orden de la sesión: compuestos pesados → énfasis → aislamiento → core y antebrazo al final
+  const CORE_LAST = ['abdomen', 'oblicuos', 'antebrazo'];
+  function orderSlots(tpl, ctx) {
+    const fixed = new Set(ctx.fixed);
+    const rank = s => {
+      if (s.mech === 'compuesto') return [1, fixed.has(s.muscle) ? 0 : (MuscleMap.isLarge(s.muscle) ? 1 : 2)];
+      if (CORE_LAST.includes(s.muscle)) return [4, 0];
+      return [fixed.has(s.muscle) ? 2 : 3, 0];
+    };
+    tpl.days.forEach(d => {
+      d.slots = d.slots.map((s, i) => ({ s, i, r: rank(s) }))
+        .sort((a, b) => (a.r[0] - b.r[0]) || (a.r[1] - b.r[1]) || (a.i - b.i)).map(x => x.s);
     });
+    return tpl;
   }
 
-  function build(tpl, opts) {
-    const { equipment = 'gym', priority = 'principiante' } = opts || {};
-    const allowed = (EQUIPMENT_PROFILES[equipment] || EQUIPMENT_PROFILES.gym).allowed;
-    const pool = Exercises.all();
+  // Construye el plan a partir de las recetas (sin ajustes de volumen ni de tiempo)
+  function buildRaw(tpl, ctx) {
     const uses = new Map();
     const missing = [];
     const volume = {};
     let totalSets = 0, failureSets = 0;
 
-    const days = tpl.days.map(day => {
+    const days = tpl.days.map((day, di) => {
       const exercises = [];
-      day.slots.forEach(slot => {
-        const ex = pick(slot, pool, allowed, priority, uses);
-        if (!ex) {
+      const intensity = ctx.method === 'dup' ? Methods.dayIntensity(di, tpl.days.length, ctx.goal) : null;
+      day.slots.forEach((slot, si) => {
+        const picked = pick(slot, ctx, uses, `${di}.${si}.${slot.muscle}.${slot.mech}`);
+        if (!picked) {
           const label = `${MuscleMap.muscleLabel(slot.muscle)} (${slot.mech})`;
           if (!missing.includes(label)) missing.push(label);
           return;
         }
+        const ex = picked.ex;
         uses.set(ex.id, (uses.get(ex.id) || 0) + 1);
-        const targetSets = makeSets(slot, ex);
+        const res = Methods.makeSets({ method: ctx.method, goal: ctx.goal, intensity, mech: Exercises.mechanicOf(ex), muscle: slot.muscle, n: slot.sets });
+        const targetSets = res.targetSets;
         volume[slot.muscle] = (volume[slot.muscle] || 0) + targetSets.length;
         totalSets += targetSets.length;
         failureSets += targetSets.filter(s => s.rir === 0).length;
-        exercises.push({ exercise: ex, muscle: slot.muscle, targetSets });
+        exercises.push({ exercise: ex, muscle: slot.muscle, targetSets, restSeconds: res.restSeconds, method: res.applied ? ctx.method : null, why: picked.why });
       });
-      return { name: day.name, exercises, sets: exercises.reduce((n, e) => n + e.targetSets.length, 0) };
+      return { name: day.name, dayIntensity: intensity, exercises, sets: exercises.reduce((n, e) => n + e.targetSets.length, 0) };
     });
 
-    return { template: tpl, days, missing, volume, totalSets, failureSets,
+    return { template: tpl, method: ctx.method, goal: ctx.goal, days, missing, volume, totalSets, failureSets,
+             excludedCount: Exercises.all().filter(ex => ctx.excluded.has(ex.id)).length,
              failurePct: totalSets ? Math.round(failureSets / totalSets * 100) : 0 };
   }
 
+  // Superseries antagonistas: junta pecho/espalda, cuádriceps/isquiotibiales y bíceps/tríceps del mismo tipo
+  function pairAntagonists(plan) {
+    plan.days.forEach(d => {
+      const ex = d.exercises;
+      const used = new Set();
+      let key = 0;
+      ReferenceData.ANTAGONISTS.forEach(([a, b]) => ['compuesto', 'aislamiento'].forEach(mech => {
+        const isMech = e => Exercises.mechanicOf(e.exercise) === mech;
+        const A = ex.find(e => !used.has(e) && e.muscle === a && isMech(e));
+        const B = ex.find(e => !used.has(e) && e.muscle === b && isMech(e));
+        if (!A || !B) return;
+        ex.splice(ex.indexOf(B), 1);
+        ex.splice(ex.indexOf(A) + 1, 0, B);
+        A.ssKey = B.ssKey = ++key;
+        used.add(A); used.add(B);
+      }));
+    });
+    return plan;
+  }
+
+  const buildWithPairs = (tpl, ctx) => { const plan = buildRaw(tpl, ctx); if (ctx.supersets) pairAntagonists(plan); return plan; };
+
+  /* ---------------- Presupuesto de volumen ---------------- */
+
+  // Suma (delta > 0) o resta (delta < 0) series de un músculo repartiéndolas entre sus días, sin pasar del tope por sesión
+  function adjustMuscle(tpl, m, delta) {
+    const inDay = d => d.slots.filter(s => s.muscle === m).reduce((n, s) => n + s.sets, 0);
+    let did = false;
+    for (let step = 0; step < Math.abs(delta); step++) {
+      let moved = false;
+      if (delta > 0) {
+        const days = tpl.days.filter(d => inDay(d) > 0 && inDay(d) < SESSION_CAP).sort((a, b) => inDay(a) - inDay(b));
+        for (const d of days) {
+          const s = d.slots.filter(x => x.muscle === m && x.sets < 5).sort((a, b) => (a.sets - b.sets) || (a.mech === 'aislamiento' ? -1 : 1))[0];
+          if (s) { s.sets++; moved = true; break; }
+        }
+      } else {
+        const days = tpl.days.filter(d => inDay(d) > 0).sort((a, b) => inDay(b) - inDay(a));
+        for (const d of days) {
+          const s = d.slots.filter(x => x.muscle === m && x.sets > (x.mech === 'compuesto' ? 3 : 2)).sort((a, b) => (a.mech === b.mech ? b.sets - a.sets : (a.mech === 'aislamiento' ? -1 : 1)))[0];
+          if (s) { s.sets--; moved = true; break; }
+        }
+      }
+      if (!moved) break;
+      did = true;
+    }
+    return did;
+  }
+
+  const planDays = plan => plan.days.map(d => ({ name: d.name, exercises: d.exercises.map(e => ({ exerciseId: e.exercise.id, targetSets: e.targetSets })) }));
+
+  // Acerca el volumen de cada músculo al rango de su nivel (y lo baja si pasa del máximo recuperable). Los músculos con énfasis no se tocan.
+  function fitVolume(tpl, ctx) {
+    if (!ctx.level) return tpl;
+    const fixed = new Set(ctx.fixed);
+    for (let iter = 0; iter < 4; iter++) {
+      const plan = buildRaw(tpl, ctx);
+      const a = Volume.analyze(planDays(plan), ctx.clientId);
+      let changed = false;
+      new Set(tpl.days.flatMap(d => d.slots.map(s => s.muscle))).forEach(m => {
+        if (fixed.has(m)) return;
+        const row = a.rows.find(r => r.id === m);
+        if (!row) return;
+        const t = ReferenceData.volumeTarget(m, ctx.level, ctx.goal);
+        const value = Volume.metricOf(row).value;
+        let delta = 0;
+        if (value < t.lo) delta = Math.min(3, Math.max(1, Math.round(t.target - value)));
+        else if (value > t.hi) delta = -Math.min(3, Math.max(1, Math.round(value - t.hi)));
+        if (row.total > a.targets.mrv) delta = -Math.min(3, Math.max(1, Math.ceil(row.total - a.targets.mrv)));
+        if (delta && adjustMuscle(tpl, m, delta)) changed = true;
+      });
+      if (!changed) break;
+    }
+    return tpl;
+  }
+
+  /* ---------------- Presupuesto de tiempo ---------------- */
+
+  const restOf = e => e.restSeconds || Routines.autoRest(e.exercise.id);
+
+  // Minutos de una sesión: calentamiento + por serie (ejecución + descanso). En una superserie el descanso va al terminar el par.
+  function dayMinutes(day) {
+    const T = ReferenceData.TIME;
+    let sec = 0;
+    const ex = day.exercises;
+    for (let i = 0; i < ex.length; i++) {
+      const e = ex[i], f = ex[i + 1];
+      if (e.ssKey && f && f.ssKey === e.ssKey) {
+        const a = e.targetSets.length, b = f.targetSets.length, m = Math.min(a, b);
+        sec += m * (2 * T.execSec + Math.max(restOf(e), restOf(f)));
+        sec += Math.abs(a - b) * (T.execSec + restOf(a > b ? e : f));
+        i++;
+        continue;
+      }
+      sec += e.targetSets.length * (T.execSec + restOf(e));
+    }
+    return Math.round(T.warmupMin + sec / 60);
+  }
+
+  // Quita una serie o un ejercicio de aislamiento de menor prioridad; los compuestos solo bajan hasta 3 series
+  function trimDay(day, tpl, fixed) {
+    const rank = m => { const i = ReferenceData.TRIM_ORDER.indexOf(m); return i < 0 ? 6 : i; };
+    const weekly = m => tpl.days.reduce((n, d) => n + d.slots.filter(s => s.muscle === m).length, 0);
+    const order = (a, b) => ((fixed.has(a.muscle) ? 1 : 0) - (fixed.has(b.muscle) ? 1 : 0)) || (rank(a.muscle) - rank(b.muscle)) || (b.sets - a.sets);
+    const iso = day.slots.filter(s => s.mech === 'aislamiento').sort(order);
+    for (const s of iso) if (s.sets > 2) { s.sets--; return true; }
+    for (const s of iso) if (weekly(s.muscle) > 1 || ReferenceData.TRIM_DISPOSABLE.includes(s.muscle)) { day.slots.splice(day.slots.indexOf(s), 1); return true; }
+    const comp = day.slots.filter(s => s.mech === 'compuesto').sort(order);
+    for (const s of comp) if (s.sets > 3) { s.sets--; return true; }
+    if (iso.length) { day.slots.splice(day.slots.indexOf(iso[0]), 1); return true; }
+    return false;
+  }
+
+  function fitTime(tpl, ctx) {
+    if (!ctx.minutes) return tpl;
+    const fixed = new Set(ctx.fixed);
+    const stuck = new Set();   // días que ya no se pueden recortar más
+    for (let guard = 0; guard < 400; guard++) {
+      const plan = buildWithPairs(tpl, ctx);
+      const di = plan.days.findIndex((d, i) => !stuck.has(i) && dayMinutes(d) > ctx.minutes);
+      if (di < 0) break;
+      if (!trimDay(tpl.days[di], tpl, fixed)) stuck.add(di);
+    }
+    return tpl;
+  }
+
+  /**
+   * Arma el plan: orden de sesión → volumen según nivel → recorte por tiempo → ejercicios → superseries.
+   * opts: equipment, priority, method, goal, level, minutes, supersets, seed, excluded, fixed (músculos con énfasis), clientId
+   */
+  function build(tpl, opts) {
+    const ctx = makeCtx(opts);
+    let work = orderSlots(cloneTpl(tpl), ctx);
+    work = fitVolume(work, ctx);
+    work = fitTime(work, ctx);
+    const plan = buildWithPairs(work, ctx);
+    plan.template = tpl;
+    plan.level = ctx.level; plan.seed = ctx.seed; plan.priority = ctx.priority;
+    plan.minutes = plan.days.map(dayMinutes);
+    plan.limit = ctx.minutes;
+    plan.timeOver = ctx.minutes ? plan.days.filter((d, i) => plan.minutes[i] > ctx.minutes * ReferenceData.TIME.tolerance).map(d => d.name) : [];
+    return plan;
+  }
+
   function planToDraft(plan, clientId, name) {
+    const m = Methods.get(plan.method);
+    const rules = ReferenceData.GOAL_RULES[plan.goal] || ReferenceData.GOAL_RULES.default;
     return {
       clientId,
       name,
-      notes: `Plantilla: ${plan.template.name}. Compuestos de 6 a 10 repeticiones con 1 a 3 en reserva; aislamiento de 10 a 15 (hasta 20 en hombro lateral y pantorrillas), con las últimas series al fallo. Tempo ${DEFAULT_TEMPO} (bajada, pausa, subida). Descanso: 2 a 3 min en compuestos y 60 a 90 s en aislamiento.`,
-      days: plan.days.filter(d => d.exercises.length).map(d => ({
-        id: Utils.uid('day'),
-        name: d.name,
-        exercises: d.exercises.map(e => ({ exerciseId: e.exercise.id, targetSets: e.targetSets, tempo: DEFAULT_TEMPO }))
-      }))
+      notes: `Plantilla: ${plan.template.name}. Método: ${m.name}.${plan.goal ? ` Objetivo: ${plan.goal.toLowerCase()}.` : ''}${plan.level ? ` Nivel: ${plan.level}.` : ''} Compuestos de ${rules.compuesto.reps} repeticiones y aislamiento de ${rules.aislamiento.reps}${rules.aislamiento.repsWide ? ' (hasta 20 en hombro lateral y pantorrillas)' : ''}, con reserva de ${rules.compuesto.rir[0]}-${rules.compuesto.rir[1]} en compuestos. Tempo ${DEFAULT_TEMPO} (bajada, pausa, subida). Descanso: 2 a 3 min en compuestos y 60 a 90 s en aislamiento. Duración estimada: ${Math.min(...plan.minutes)}-${Math.max(...plan.minutes)} min por sesión.`,
+      days: plan.days.filter(d => d.exercises.length).map(d => {
+        const ssIds = {};
+        return {
+          id: Utils.uid('day'),
+          name: d.name,
+          ...(d.dayIntensity ? { dayIntensity: d.dayIntensity } : {}),
+          exercises: d.exercises.map(e => ({
+            exerciseId: e.exercise.id, targetSets: e.targetSets, tempo: DEFAULT_TEMPO,
+            ...(e.restSeconds ? { restSeconds: e.restSeconds } : {}),
+            ...(e.method ? { method: e.method } : {}),
+            ...(e.ssKey ? { supersetId: (ssIds[e.ssKey] = ssIds[e.ssKey] || Utils.uid('ss')) } : {})
+          }))
+        };
+      })
     };
   }
 
   /* ---------------- Asistente ---------------- */
 
   const esc = Utils.escapeHtml;
+
+  // "1 × 4-6 (Top) · 3 × 6-10 (Back-off)": agrupa series consecutivas iguales
+  function setsSummary(sets) {
+    const groups = [];
+    sets.forEach(st => {
+      const last = groups[groups.length - 1];
+      if (last && last.reps === st.reps && last.type === (st.type || '')) last.n++;
+      else groups.push({ n: 1, reps: st.reps, type: st.type || '' });
+    });
+    return groups.map(g => `${g.n} × ${esc(g.reps)}${g.type ? ` (${Methods.TYPE[g.type].label})` : ''}`).join(' · ');
+  }
 
   function rirText(sets) {
     const first = sets[0].rir, last = sets[sets.length - 1].rir;
@@ -273,18 +525,30 @@ const Templates = (() => {
       `<span class="chip tpl-vol-chip ${cls[r.level]}" title="${esc(`${r.direct} directas + ${r.indirect} indirectas = ${r.total} efectivas. ${r.hint}`)}">${esc(MuscleMap.muscleLabel(r.id))} · ${r.direct}</span>`).join('');
   }
 
+  // "🔗 A1" / "🔗 A2": etiqueta de superserie de un ejercicio dentro de su día
+  function ssTag(day, e) {
+    if (!e.ssKey) return '';
+    const keys = [];
+    day.exercises.forEach(x => { if (x.ssKey && !keys.includes(x.ssKey)) keys.push(x.ssKey); });
+    const pos = day.exercises.filter(x => x.ssKey === e.ssKey).indexOf(e) + 1;
+    return `<span class="chip chip-ss" title="Superserie antagonista: se alternan sin descansar entre ellos">🔗 ${String.fromCharCode(65 + keys.indexOf(e.ssKey))}${pos}</span> `;
+  }
+
   function previewMarkup(plan) {
     const days = plan.days.map(d => `
       <div class="tpl-day">
-        <div class="tpl-day-head"><h4>${esc(d.name)}</h4><span class="badge">${d.exercises.length} ejercicios · ${d.sets} series</span></div>
+        <div class="tpl-day-head"><h4>${esc(d.name)}${d.dayIntensity ? ` <span class="chip chip-type" title="${esc(Methods.INTENSITY[d.dayIntensity].desc)}">${esc(Methods.INTENSITY[d.dayIntensity].label)}</span>` : ''}</h4><span class="badge ${plan.limit && plan.minutes[plan.days.indexOf(d)] > plan.limit * ReferenceData.TIME.tolerance ? 'is-over' : ''}" title="Calentamiento + series + descansos">${d.exercises.length} ejercicios · ${d.sets} series · ≈ ${plan.minutes[plan.days.indexOf(d)]} min</span></div>
         ${d.exercises.map(e => `
           <div class="tpl-ex">
-            <strong>${esc(e.exercise.name)}</strong>
-            <span>${e.targetSets.length} × ${esc(e.targetSets[0].reps)} reps · reserva ${rirText(e.targetSets)} · ${esc(e.exercise.equipment || '')}</span>
+            <strong>${ssTag(d, e)}${esc(e.exercise.name)}</strong>
+            <span>${setsSummary(e.targetSets)} reps · reserva ${rirText(e.targetSets)} · ${esc(e.exercise.equipment || '')}</span>
+            <details class="tpl-why"><summary>¿Por qué este?</summary><p>${esc(e.why)}</p></details>
           </div>`).join('') || '<p class="text-muted" style="font-size:var(--fs-sm)">Sin ejercicios disponibles para este día con el equipo elegido.</p>'}
       </div>`).join('');
 
     return `
+      ${plan.excludedCount ? `<p class="text-muted" style="font-size:var(--fs-xs);">🚫 Se omiten ${plan.excludedCount} ejercicio${plan.excludedCount === 1 ? '' : 's'} que marcaste para evitar con este cliente.</p>` : ''}
+      ${plan.timeOver.length ? `<div class="dep-warning">${esc(plan.timeOver.join(', '))} ${plan.timeOver.length === 1 ? 'supera' : 'superan'} los ${plan.limit} min incluso recortando. Considera más días, menos ejercicios o activar las superseries.</div>` : ''}
       ${plan.missing.length ? `<div class="dep-warning">No hay ejercicios con este equipo para: ${esc(plan.missing.join(', '))}. Puedes agregar uno propio desde la biblioteca o cambiar el equipo.</div>` : ''}
       <h4>${Help.term('seriesdirectas', 'Series directas por semana')}</h4>
       <div class="tpl-vol">${volumeChips(plan)}</div>
@@ -304,7 +568,9 @@ const Templates = (() => {
     const client = State.getActiveClient();
     if (!client) { Utils.toast('Elige o crea un cliente primero', 'danger'); return; }
 
-    const st = { days: 4, templateId: null, emphasis: '', equipment: 'gym', priority: 'principiante', name: '', nameTouched: false };
+    const st = { days: 4, templateId: null, emphasis: '', method: 'tradicional', methodTouched: false, equipment: 'gym', priority: 'principiante',
+      level: client.level || 'intermedio', minutes: Number(client.sessionMinutes) || 0, supersets: client.goal === 'Pérdida de grasa', supersetsTouched: false, seed: 0,
+      name: '', nameTouched: false };
     const host = document.createElement('div');
     let plan = null;
 
@@ -313,8 +579,10 @@ const Templates = (() => {
       if (!list.some(t => t.id === st.templateId)) st.templateId = list[0].id;
       const base = list.find(t => t.id === st.templateId);
       const tpl = applyEmphasis(base, st.emphasis);
+      if (!st.methodTouched) st.method = base.method || 'tradicional';   // una plantilla preset trae su método
       if (!st.nameTouched) st.name = `${tpl.name} - ${client.name}`;
-      plan = build(tpl, { equipment: st.equipment, priority: st.priority });
+      plan = build(tpl, { equipment: st.equipment, priority: st.priority, excluded: client.excludedExerciseIds, method: st.method, goal: client.goal,
+        level: st.level, minutes: st.minutes, supersets: st.supersets, seed: st.seed, fixed: st.emphasis ? EMPHASIS[st.emphasis].muscles : [], clientId: client.id });
 
       host.innerHTML = `
         <p class="text-muted" style="font-size:var(--fs-sm);">Una ${Help.term('plantilla', 'plantilla')} arma la rutina con ejercicios de tu biblioteca. Después podrás cambiar todo antes de guardarla.</p>
@@ -332,7 +600,19 @@ const Templates = (() => {
         </section>
 
         <section class="tpl-section">
-          <h4>3. ¿Quieres darle énfasis a una zona? (opcional)</h4>
+          <h4>3. ${Help.term('nivel', 'Nivel')} y tiempo por sesión</h4>
+          <div class="seg tpl-seg" role="group" aria-label="Nivel de experiencia">
+            ${Object.entries(ReferenceData.LEVELS).map(([k, l]) => `<button type="button" class="seg-btn ${k === st.level ? 'active' : ''}" data-group="level" data-v="${k}">${l}</button>`).join('')}
+          </div>
+          <p class="text-muted" style="font-size:var(--fs-xs); margin:6px 0 var(--space-2);">${client.level ? `Nivel del cliente: ${esc(ReferenceData.LEVELS[client.level].toLowerCase())}.` : 'El cliente no tiene nivel definido: se usa intermedio hasta que elijas otro.'} El volumen semanal de cada músculo se ajusta a su rango.</p>
+          <div class="seg tpl-seg" role="group" aria-label="Minutos por sesión">
+            ${[...new Set([0, 30, 45, 60, 75, 90, 120, st.minutes])].sort((a, b) => a - b).map(n => `<button type="button" class="seg-btn ${n === st.minutes ? 'active' : ''}" data-group="minutes" data-v="${n}">${n ? n + ' min' : 'Sin límite'}</button>`).join('')}
+          </div>
+          <p class="text-muted" style="font-size:var(--fs-xs); margin:6px 0 0;">Si una sesión no cabe, se recortan primero las series de aislamiento de menor prioridad; los compuestos principales no se quitan. ${Help.term('duracion', '¿Cómo se estima?')}</p>
+        </section>
+
+        <section class="tpl-section">
+          <h4>4. ¿Quieres darle énfasis a una zona? (opcional)</h4>
           <div class="mf-group-items">
             ${[['', 'Sin énfasis'], ...Object.entries(EMPHASIS).map(([k, e]) => [k, e.label])]
               .map(([k, l]) => `<button type="button" class="mf-chip ${k === st.emphasis ? 'active' : ''}" data-group="emphasis" data-v="${k}" aria-pressed="${k === st.emphasis}">${l}</button>`).join('')}
@@ -341,7 +621,19 @@ const Templates = (() => {
         </section>
 
         <section class="tpl-section">
-          <h4>4. Equipo disponible</h4>
+          <h4>5. Método de entrenamiento</h4>
+          <div class="tpl-choices">${Methods.all().map(m => choice('method', m.id, m.name, m.description, m.id === st.method)).join('')}</div>
+          <p class="text-muted" style="font-size:var(--fs-xs); margin:6px 0 0;">Aplica a: ${esc(Methods.get(st.method).appliesTo.toLowerCase())}. ${esc(Methods.get(st.method).progression)}
+            Las repeticiones y la reserva siguen el objetivo del cliente (${esc(client.goal || 'sin definir: se usa ganancia muscular')}).</p>
+          ${Methods.warnings(st.method, client).map(w => `<div class="dep-warning ${w.level === 'danger' ? 'danger' : ''}">${esc(w.text)}</div>`).join('')}
+          <label class="section-check" style="margin-top:var(--space-3);">
+            <input type="checkbox" id="tpl-ss" ${st.supersets ? 'checked' : ''}>
+            <span>Superseries antagonistas <small style="display:block;font-weight:400;">Junta pecho con espalda, cuádriceps con isquiotibiales y bíceps con tríceps para ahorrar tiempo. ${Help.term('superserie', '¿Qué es?')}</small></span>
+          </label>
+        </section>
+
+        <section class="tpl-section">
+          <h4>6. Equipo disponible</h4>
           <div class="seg tpl-seg" role="group" aria-label="Equipo disponible">
             ${Object.entries(EQUIPMENT_PROFILES).map(([k, p]) => `<button type="button" class="seg-btn ${k === st.equipment ? 'active' : ''}" data-group="equipment" data-v="${k}">${p.label}</button>`).join('')}
           </div>
@@ -349,7 +641,7 @@ const Templates = (() => {
         </section>
 
         <section class="tpl-section">
-          <h4>5. ¿Qué ejercicios priorizar?</h4>
+          <h4>7. ¿Qué ejercicios priorizar?</h4>
           <div class="tpl-choices">${Object.entries(PRIORITIES).map(([k, p]) => choice('priority', k, p.label, p.hint, k === st.priority)).join('')}</div>
         </section>
 
@@ -359,19 +651,25 @@ const Templates = (() => {
         </section>
 
         <section class="tpl-section tpl-preview">
-          <h4>Vista previa</h4>
+          <div class="tpl-preview-head"><h4>Vista previa</h4>
+            <button type="button" class="btn-sm btn-secondary" data-group="variant" data-v="1" title="Cambia los ejercicios por otras opciones equivalentes">🎲 Otra variante${st.seed ? ` (n.º ${st.seed + 1})` : ''}</button></div>
           ${previewMarkup(plan)}
         </section>`;
 
       host.querySelectorAll('[data-group]').forEach(btn => btn.addEventListener('click', () => {
         const g = btn.dataset.group, v = btn.dataset.v;
+        if (g === 'variant') st.seed++; else st.seed = 0;   // cualquier otro cambio vuelve a la versión base
+        if (g === 'level') st.level = v;
+        if (g === 'minutes') st.minutes = Number(v);
         if (g === 'days') { st.days = Number(v); st.templateId = null; }
         if (g === 'template') st.templateId = v;
         if (g === 'emphasis') st.emphasis = v;
+        if (g === 'method') { st.method = v; st.methodTouched = true; }
         if (g === 'equipment') st.equipment = v;
         if (g === 'priority') st.priority = v;
         paint();
       }));
+      host.querySelector('#tpl-ss').addEventListener('change', e => { st.supersets = e.target.checked; st.supersetsTouched = true; st.seed = 0; paint(); });
       host.querySelector('#tpl-name').addEventListener('input', e => { st.name = e.target.value; st.nameTouched = true; });
     };
 
@@ -420,11 +718,13 @@ const Templates = (() => {
           description: document.getElementById('mt-desc').value.trim() || r.notes || '',
           targetWeightUnit: r.targetWeightUnit || null,
           days: r.days.map(d => ({
-            id: Utils.uid('day'), name: d.name,
+            id: Utils.uid('day'), name: d.name, ...(d.dayIntensity ? { dayIntensity: d.dayIntensity } : {}),
             exercises: d.exercises.map(e => {
               const out = { exerciseId: e.exerciseId, targetSets: Routines.normalizeTargetSets(e).map(st => ({ ...st, weight: keep ? st.weight : '' })) };
               if (e.tempo) out.tempo = e.tempo;
               if (e.restSeconds) out.restSeconds = e.restSeconds;
+              if (e.method) out.method = e.method;
+              if (e.supersetId) out.supersetId = e.supersetId;
               return out;
             })
           }))

@@ -7,22 +7,21 @@ document.addEventListener('DOMContentLoaded', () => {
   State.init();
   UI.initModal();
   Help.init();
+  PaletteStudio.init();
 
   // Modo oscuro según lo guardado
   UI.setDarkMode(Storage.get().settings.darkMode);
 
-  // Navegación del sidebar
-  document.querySelectorAll('.nav-item[data-tab]').forEach(btn => {
+  // Navegación superior
+  document.querySelectorAll('.nav-pill[data-tab], .brand[data-tab]').forEach(btn => {
     btn.addEventListener('click', () => UI.switchTab(btn.dataset.tab));
   });
 
-  // Barra inferior (móvil): mismas pestañas, y "Más" abre el menú lateral
+  // Barra inferior móvil
   document.querySelectorAll('.bn-item[data-tab]').forEach(btn => {
     btn.addEventListener('click', () => UI.switchTab(btn.dataset.tab));
   });
-  document.getElementById('bn-more').addEventListener('click', () => {
-    document.querySelector('.app-layout').classList.add('sidebar-open');
-  });
+  document.getElementById('bn-more').addEventListener('click', () => UI.switchTab('ajustes'));
   // Mantiene resaltada la pestaña activa en la barra inferior
   State.on('tab:changed', tab => {
     document.querySelectorAll('.bn-item[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -35,15 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-new-client-header').addEventListener('click', () => Clients.createClient());
   document.getElementById('btn-glossary').addEventListener('click', () => UI.openGlossary());
 
-  // Botón hamburguesa (móvil)
-  document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
-    document.querySelector('.app-layout').classList.toggle('sidebar-open');
-  });
-  document.getElementById('sidebar-backdrop').addEventListener('click', () => {
-    document.querySelector('.app-layout').classList.remove('sidebar-open');
-  });
-
-  // Menú de respaldo rápido desde el pie del sidebar
+  // Menú rápido de respaldo
   const backupBtn = document.getElementById('backup-menu-btn');
   const backupMenu = document.getElementById('backup-menu');
   backupBtn.addEventListener('click', e => { e.stopPropagation(); backupMenu.classList.toggle('open'); });

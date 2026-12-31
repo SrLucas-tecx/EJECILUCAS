@@ -93,6 +93,40 @@ const Help = (() => {
       name: 'Descanso entre series',
       text: 'Compuestos pesados: de 2 a 3 minutos, para recuperar fuerza. Aislamiento: de 60 a 90 segundos. En "Automático" la app sugiere 2:30 para compuestos y 1:15 para aislamiento; puedes fijar otro tiempo por ejercicio.'
     },
+    nivel: {
+      name: 'Nivel de experiencia',
+      text: 'Principiante, intermedio o avanzado. Lo eliges tú: la app solo sugiere uno según cuántas sesiones y cuánto tiempo lleva registrado el cliente. Sirve para ajustar cuánto volumen necesita (un principiante progresa con menos series).'
+    },
+    objetivo: {
+      name: 'Objetivo del cliente',
+      text: 'Lo que busca a largo plazo (pérdida de grasa, ganancia muscular, rendimiento, salud o rehabilitación). Cambiarlo no modifica las rutinas ni los registros que ya existen: solo queda anotado en su historial de objetivos.'
+    },
+    topset: {
+      name: 'Top set y back-off',
+      text: 'Top set: una serie pesada con poca reserva. Back-off: las series siguientes con menos carga (cerca de un 10 % menos) y más repeticiones. Si completas el tope de repeticiones del top set, la próxima vez sube la carga.',
+      example: 'Top set de 4-6 reps con 100 kg; back-offs de 6-10 reps con unos 90 kg.'
+    },
+    dup: {
+      name: 'Ondulante diaria (DUP)',
+      text: 'La intensidad cambia de un día a otro: un día de fuerza (cargas pesadas, pocas repeticiones), otro de hipertrofia (cargas moderadas, más repeticiones) y, en rendimiento deportivo, uno de potencia (carga moderada a máxima velocidad, sin fallo).'
+    },
+    cincoxcinco: {
+      name: 'Método 5 × 5',
+      text: '5 series de 5 repeticiones con la misma carga (alrededor del 80 % del 1RM) en cada compuesto: 25 repeticiones por ejercicio. Cuando completes todas las series, sube la carga la próxima vez.'
+    },
+    intensificador: {
+      name: 'Tipo de serie (intensificadores)',
+      text: 'Cluster: subseries con una pausa corta y la misma carga. Rest-pause: una serie al fallo y mini-series tras una pausa de 15 a 20 s. Drop: tras la serie bajas la carga sin descansar (máximo 2 bajadas por ejercicio). Parcial: repeticiones cortas extra tras el fallo (3 a 8). Todos cuentan como 1 serie y no son para cargas máximas.',
+      example: 'Cluster 6+2+2+2: 6 repeticiones, pausa de 20 s, 2 más, pausa, 2 más, pausa, 2 más. Total: 12 repeticiones en 1 serie.'
+    },
+    superserie: {
+      name: 'Superserie',
+      text: 'Dos ejercicios seguidos (A1 y A2) que se alternan sin descansar entre ellos. El descanso largo va al terminar el par. Funciona bien con músculos opuestos, como pecho y espalda o bíceps y tríceps.'
+    },
+    duracion: {
+      name: 'Duración estimada de la sesión',
+      text: 'Se calcula con 8 minutos de calentamiento más, por cada serie, 45 segundos de ejecución y el descanso del ejercicio (2:30 en compuestos y 1:15 en aislamiento, o el del método). En una superserie el descanso va al terminar el par. Es una estimación: depende de lo rápido que se entrene.'
+    },
     mev: {
       name: 'Mínimo efectivo (MEV)',
       text: 'Las series semanales mínimas por músculo para empezar a ver adaptaciones: unas 10. Por debajo de eso, el estímulo suele ser insuficiente para crecer.'

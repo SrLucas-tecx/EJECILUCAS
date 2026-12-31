@@ -7,8 +7,10 @@ const Storage = (() => {
 
   const DB_KEY = 'pulso_db_v1';
 
+  const DB_VERSION = 2;   // 2: clientes con nivel, tiempo por sesión, ejercicios a evitar e historial de objetivo
+
   const EMPTY_DB = () => ({
-    version: 1,
+    version: DB_VERSION,
     settings: { darkMode: true, units: 'kg' },
     activeClientId: null,
     lastBackupAt: null,        // ISO del último respaldo completo hecho
@@ -25,6 +27,17 @@ const Storage = (() => {
 
   let db = null;
 
+  // M1: completa los campos nuevos de cada cliente y sube la versión. Es idempotente y no borra nada.
+  function migrateClients() {
+    (db.clients || []).forEach(c => {
+      if (!['', 'principiante', 'intermedio', 'avanzado'].includes(c.level)) c.level = '';
+      if (c.sessionMinutes === undefined) c.sessionMinutes = null;
+      if (!Array.isArray(c.excludedExerciseIds)) c.excludedExerciseIds = [];
+      if (!Array.isArray(c.goalHistory)) c.goalHistory = [];
+    });
+    if ((Number(db.version) || 1) < DB_VERSION) db.version = DB_VERSION;
+  }
+
   function load() {
     try {
       const raw = localStorage.getItem(DB_KEY);
@@ -37,7 +50,9 @@ const Storage = (() => {
       db = EMPTY_DB();
     }
     if (!db.exercises.length) seedExercises();
+    migrateClients();
     migrateExercises();
+    if (typeof MuscleMap !== 'undefined' && MuscleMap.migrate) MuscleMap.migrate();   // M0: músculos propios que ahora son de fábrica
     // Migración: ejercicios guardados antes de estos campos no los traen.
     db.exercises.forEach(ex => {
       if (typeof ex.unilateral !== 'boolean') ex.unilateral = false;
@@ -72,6 +87,7 @@ const Storage = (() => {
   function replaceAll(next) {
     const prev = db;
     db = next;
+    migrateClients();   // un respaldo de la versión 1 se actualiza al importarlo
     if (save()) return true;
     db = prev;
     return false;

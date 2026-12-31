@@ -29,7 +29,11 @@ const MuscleMap = (() => {
     'espalda-baja':    { label: 'Espalda baja', view: 'back' },
     'gluteos':         { label: 'Glúteos', view: 'back' },
     'isquiotibiales':  { label: 'Isquiotibiales', view: 'back' },
-    'pantorrillas':    { label: 'Pantorrillas', view: 'back' }
+    'pantorrillas':    { label: 'Pantorrillas', view: 'back' },
+    // M0: músculos que la guía de entrenamiento incluye. Sin zona en la silueta ilustrativa (ver docs/DECISIONES.md).
+    'cuello':          { label: 'Cuello', view: 'front' },
+    'aductores':       { label: 'Aductores', view: 'front' },
+    'tibial-anterior': { label: 'Tibial anterior', view: 'front' }
   };
 
   /* ---------------- Músculos y secciones editables ----------------
@@ -38,11 +42,11 @@ const MuscleMap = (() => {
 
   const BASE_GROUPS = [
     { id: 'brazo-hombro', label: '💪 Brazo y hombro', muscles: ['hombro-frontal', 'hombro-lateral', 'hombro-posterior', 'biceps', 'triceps', 'antebrazo'] },
-    { id: 'torso', label: '🫀 Torso', muscles: ['pecho', 'espalda', 'trapecio', 'abdomen', 'oblicuos', 'espalda-baja'] },
-    { id: 'pierna', label: '🦵 Pierna', muscles: ['cuadriceps', 'isquiotibiales', 'gluteos', 'pantorrillas'] }
+    { id: 'torso', label: '🫀 Torso', muscles: ['pecho', 'espalda', 'trapecio', 'cuello', 'abdomen', 'oblicuos', 'espalda-baja'] },
+    { id: 'pierna', label: '🦵 Pierna', muscles: ['cuadriceps', 'isquiotibiales', 'gluteos', 'aductores', 'pantorrillas', 'tibial-anterior'] }
   ];
   const BASE_ORDER = BASE_GROUPS.flatMap(g => g.muscles);
-  const BASE_LARGE = ['pecho', 'espalda', 'cuadriceps', 'gluteos', 'isquiotibiales'];
+  const BASE_LARGE = ['pecho', 'espalda', 'cuadriceps', 'gluteos', 'isquiotibiales', 'aductores'];
   const SIZES = { grande: 'Grande', pequeno: 'Pequeño' };
 
   const emptyCfg = () => ({ customMuscles: [], hiddenMuscles: [], labels: {}, groupOverrides: {}, sizes: {}, customGroups: [], groupLabels: {} });
@@ -174,6 +178,27 @@ const MuscleMap = (() => {
     });
     persist();
     return touched;
+  }
+
+  // Quien ya había creado a mano "Cuello", "Aductores" o "Tibial anterior" pasa a usar el músculo de fábrica:
+  // se reasignan sus ejercicios y se conservan la sección y el tamaño que había elegido.
+  function migrate() {
+    const c = cfg();
+    if (!c.customMuscles.length) return false;
+    const byLabel = new Map(Object.keys(MUSCLES).map(id => [norm(MUSCLES[id].label), id]));
+    let changed = false;
+    c.customMuscles.slice().forEach(m => {
+      const id = m && byLabel.get(norm(m.label));
+      if (!id) return;
+      replaceInExercises(m.id, id);
+      const cc = cfg(true);
+      cc.customMuscles = cc.customMuscles.filter(x => x.id !== m.id);
+      if (groupList().some(g => g.id === m.group) && m.group !== baseGroupOf(id)) cc.groupOverrides[id] = m.group;
+      if (SIZES[m.size] && m.size !== (BASE_LARGE.includes(id) ? 'grande' : 'pequeno')) cc.sizes[id] = m.size;
+      changed = true;
+    });
+    if (changed) persist();
+    return changed;
   }
 
   function checkGroupName(label, exceptId) {
@@ -416,7 +441,7 @@ const MuscleMap = (() => {
     MUSCLES, SIZES, get MUSCLE_GROUPS() { return groups(); },
     muscleLabel, groups, groupList, allMuscles, sizeOf, isLarge, isVisible, usage,
     addMuscle, updateMuscle, removeMuscle, restoreMuscle, replaceInExercises,
-    addGroup, renameGroup, removeGroup,
+    addGroup, renameGroup, removeGroup, migrate,
     render, renderFieldPicker
   };
 })();

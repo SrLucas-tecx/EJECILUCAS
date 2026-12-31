@@ -34,7 +34,7 @@ const Progress = (() => {
         const seconds = Math.max(0, ...entry.sets.map(s => Number(s.time) || 0));
         return { date: l.date, seconds };
       }
-      const best1RM = Math.max(...entry.sets.map(s => Utils.estimate1RM(s.weight, s.reps)));
+      const best1RM = Math.max(...entry.sets.map(s => Utils.estimate1RM(s.weight, Routines.rmReps(s))));
       const maxWeight = Math.max(...entry.sets.map(s => Number(s.weight) || 0));
       return { date: l.date, est1RM: Utils.round(best1RM, 1), maxWeight: Utils.round(maxWeight, 1) };
     }).filter(s => s.seconds > 0 || s.est1RM > 0);
@@ -100,6 +100,7 @@ const Progress = (() => {
             </select>
           </div>
           <div class="chart-canvas-box chart-canvas-tall"><canvas id="pg-main-chart"></canvas></div>
+          ${(c.goalHistory || []).length ? '<p class="text-muted" style="font-size:var(--fs-xs); margin:var(--space-2) 0 0;">Las líneas punteadas 🎯 marcan los cambios de objetivo de este cliente.</p>' : ''}
         </div>
 
         <div class="section-header" style="justify-content:space-between; margin-top:var(--space-5);">
@@ -275,17 +276,20 @@ const Progress = (() => {
     if (canvas._chart) { canvas._chart.destroy(); canvas._chart = null; }
 
     let labels = [], data = [], label = '', color = '#5EEAD4', type = 'line';
+    let dates = [], monthly = false;
     const unit = Utils.unitLabel();
 
     if (metric === 'weight') {
       const logs = logsOf(client.id);
       labels = logs.map(p => Utils.formatDate(p.date, { withYear: false, short: true }));
       data = logs.map(p => Utils.toUnit(p.weight));
+      dates = logs.map(p => p.date);
       label = `Peso (${unit})`; color = '#5EEAD4';
     } else if (metric === 'bodyfat') {
       const logs = logsOf(client.id).filter(p => p.bodyFatPct);
       labels = logs.map(p => Utils.formatDate(p.date, { withYear: false, short: true }));
       data = logs.map(p => p.bodyFatPct);
+      dates = logs.map(p => p.date);
       label = '% grasa corporal'; color = '#FBBF24';
     } else if (metric === 'volume') {
       const logs = Routines.logsOf(client.id);
@@ -298,12 +302,14 @@ const Progress = (() => {
       const keys = Object.keys(byMonth).sort();
       labels = keys.map(k => Utils.monthLabel(k + '-01').slice(0, 3));
       data = keys.map(k => Utils.toUnit(byMonth[k]));
+      dates = keys; monthly = true;
       label = `Volumen (${unit})`; color = '#FF4B6E'; type = 'bar';
     } else if (metric === 'strength') {
       if (!exerciseId) { return; }
       const series = strengthSeries(client.id, exerciseId);
       const ex = Exercises.get(exerciseId);
       labels = series.map(s => Utils.formatDate(s.date, { withYear: false, short: true }));
+      dates = series.map(s => s.date);
       const chartOpts = Charts.lineOptions();
       chartOpts.plugins.legend.display = true;
       chartOpts.plugins.legend.position = 'bottom';
@@ -316,7 +322,8 @@ const Progress = (() => {
       canvas._chart = new Chart(canvas, {
         type: 'line',
         data: { labels, datasets },
-        options: chartOpts
+        options: chartOpts,
+        plugins: [goalPlugin(client, dates, monthly)]
       });
       return;
     }
@@ -324,8 +331,40 @@ const Progress = (() => {
     canvas._chart = new Chart(canvas, {
       type,
       data: { labels, datasets: [{ label, data, borderColor: color, backgroundColor: type === 'bar' ? color : hexToRgba(color, .15), fill: type === 'line', borderRadius: type === 'bar' ? 6 : 0, pointBackgroundColor: color }] },
-      options: type === 'bar' ? Charts.baseOptions() : Charts.lineOptions()
+      options: type === 'bar' ? Charts.baseOptions() : Charts.lineOptions(),
+      plugins: [goalPlugin(client, dates, monthly)]
     });
+  }
+
+  // Línea vertical punteada en cada cambio de objetivo del cliente (plugin propio de Chart.js).
+  // dates: fecha (o mes AAAA-MM si monthly) de cada punto de la gráfica, en el mismo orden.
+  function goalPlugin(client, dates, monthly) {
+    const changes = (client.goalHistory || []).filter(g => g && g.date);
+    return {
+      id: 'goalLines',
+      afterDatasetsDraw(chart) {
+        if (!changes.length || !dates.length) return;
+        const { ctx, chartArea, scales } = chart;
+        const x = scales && scales.x;
+        if (!x || !chartArea) return;
+        changes.forEach(g => {
+          let idx = -1;
+          if (monthly) idx = dates.indexOf(g.date.slice(0, 7));
+          else if (g.date >= dates[0]) idx = dates.findIndex(d => d >= g.date);
+          if (idx < 0) return;
+          const px = x.getPixelForValue(idx);
+          ctx.save();
+          ctx.strokeStyle = '#FBBF24'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(px, chartArea.top); ctx.lineTo(px, chartArea.bottom); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#FBBF24'; ctx.font = '600 10px Inter, sans-serif';
+          const left = px <= chartArea.right - 110;
+          ctx.textAlign = left ? 'left' : 'right';
+          ctx.fillText('🎯 ' + g.to, px + (left ? 4 : -4), chartArea.top + 12);
+          ctx.restore();
+        });
+      }
+    };
   }
 
   function hexToRgba(hex, alpha) {
@@ -348,7 +387,7 @@ const Progress = (() => {
       const ex = Exercises.get(e.exerciseId);
       const timed = !!ex?.measureByTime;
       const vol = timed ? 0 : Utils.totalVolume(e.sets);
-      const best1RM = timed ? 0 : Math.max(0, ...e.sets.map(s => Utils.estimate1RM(s.weight, s.reps)));
+      const best1RM = timed ? 0 : Math.max(0, ...e.sets.map(s => Utils.estimate1RM(s.weight, Routines.rmReps(s))));
       const bestTime = timed ? Math.max(0, ...e.sets.map(s => Number(s.time) || 0)) : '';
       return {
         Fecha: l.date, Ejercicio: ex ? ex.name : '(eliminado)', Series: e.sets.length,

@@ -17,38 +17,33 @@
 </head>
 <body class="dark">
 
-<div class="app-layout">
-
-  <!-- ═══════════════ SIDEBAR ═══════════════ -->
-  <aside class="sidebar">
-    <div class="sidebar-logo">
-      <span class="logo-icon">📈</span>
+<div class="topbar-wrap">
+  <header class="topbar">
+    <button class="brand" data-tab="dashboard" aria-label="Ir al Resumen">
+      <span class="brand-icon">📈</span>
       <span>EJERCILUCAS</span>
-    </div>
+    </button>
 
-    <nav class="sidebar-nav">
-      <div class="nav-group-label">Principal</div>
-      <button class="nav-item active" data-tab="dashboard">🏠 Resumen</button>
-      <button class="nav-item" data-tab="clientes">🧑‍🤝‍🧑 Clientes</button>
-
-      <div class="nav-group-label">Entrenamiento</div>
-      <button class="nav-item" data-tab="ejercicios">📚 Ejercicios y tutoriales</button>
-      <button class="nav-item" data-tab="rutinas">🏋️ Rutinas</button>
-
-      <div class="nav-group-label">Seguimiento</div>
-      <button class="nav-item" data-tab="alimentacion">🍽️ Alimentación</button>
-      <button class="nav-item" data-tab="progreso">📊 Progreso</button>
-
-      <div class="nav-group-label">Configuración</div>
-      <button class="nav-item" data-tab="ajustes">⚙️ Ajustes</button>
+    <nav class="topnav" aria-label="Navegación principal">
+      <button class="nav-pill active" data-tab="dashboard">Resumen</button>
+      <button class="nav-pill" data-tab="clientes">Clientes</button>
+      <button class="nav-pill" data-tab="ejercicios">Ejercicios</button>
+      <button class="nav-pill" data-tab="rutinas">Rutinas</button>
+      <button class="nav-pill" data-tab="alimentacion">Alimentación</button>
+      <button class="nav-pill" data-tab="progreso">Progreso</button>
+      <button class="nav-pill" data-tab="ajustes">Ajustes</button>
     </nav>
 
-    <div class="sidebar-footer">
-      <button class="btn-icon" id="dark-toggle-btn">
-        <span id="dark-icon">🌙</span> <span id="dark-label">Modo oscuro</span>
+    <div class="topbar-actions">
+      <button class="btn-palette-trigger" id="btn-open-studio" title="Abrir Estudio de Paletas">
+        <span class="palette-dot"></span>
+        <span>Paletas</span>
       </button>
-      <div style="position:relative;">
-        <button class="btn-icon" id="backup-menu-btn" style="width:100%;">💾 Copia de seguridad</button>
+      <button class="btn-icon" id="dark-toggle-btn" title="Cambiar modo oscuro o claro" aria-label="Cambiar modo oscuro o claro">
+        <span id="dark-icon">🌙</span>
+      </button>
+      <div class="backup-wrap">
+        <button class="btn-icon" id="backup-menu-btn" title="Copia de seguridad" aria-label="Copia de seguridad">💾</button>
         <div id="backup-menu" class="backup-menu">
           <div class="backup-menu-label">Respaldo rápido</div>
           <button class="backup-menu-item" id="backup-export-quick">📄 Descargar datos (JSON)</button>
@@ -57,27 +52,34 @@
         </div>
       </div>
     </div>
-  </aside>
-
-  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
-
-  <!-- ═══════════════ MAIN ═══════════════ -->
-  <main class="main-area">
-    <header class="header">
-      <button class="btn-icon" id="btn-toggle-sidebar" title="Menú" aria-label="Abrir menú">☰</button>
-      <h1 class="header-title" id="page-title">Resumen</h1>
-
-      <div class="control-group-inline">
-        <span class="active-client-banner" id="active-client-banner"></span>
-        <select id="client-select-global" class="filter-select" title="Cliente activo" aria-label="Cliente activo"></select>
-        <button class="btn-icon" id="btn-glossary" title="Ayuda: qué significa cada término" aria-label="Abrir ayuda y glosario">❓</button>
-        <button class="btn-icon" id="btn-new-client-header" title="Nuevo cliente" aria-label="Nuevo cliente">➕</button>
-      </div>
-    </header>
-
-    <div class="page-content" id="page-content"></div>
-  </main>
+  </header>
 </div>
+
+<div class="context-bar">
+  <h1 class="header-title" id="page-title">Resumen</h1>
+  <div class="context-controls">
+    <span class="active-client-banner" id="active-client-banner"></span>
+    <select id="client-select-global" class="filter-select" title="Cliente activo" aria-label="Cliente activo"></select>
+    <button class="btn-icon" id="btn-glossary" title="Ayuda: qué significa cada término" aria-label="Abrir ayuda y glosario">❓</button>
+    <button class="btn-primary" id="btn-new-client-header" title="Nuevo cliente" aria-label="Nuevo cliente">+ Cliente</button>
+  </div>
+</div>
+
+<main class="main-area">
+  <div class="page-content" id="page-content"></div>
+</main>
+
+<div class="studio-backdrop" id="studio-backdrop"></div>
+<aside class="studio-drawer" id="studio-drawer" aria-label="Estudio de paletas">
+  <div class="studio-header">
+    <div>
+      <h3>🎨 Estudio de paletas</h3>
+      <small class="text-muted">Personaliza los colores de EJERCILUCAS</small>
+    </div>
+    <button class="btn-icon-sm" id="btn-close-studio" aria-label="Cerrar estudio">✕</button>
+  </div>
+  <div class="studio-body" id="studio-body"></div>
+</aside>
 
 <!-- ═══════════════ BARRA INFERIOR (solo móvil) ═══════════════ -->
 <nav class="bottom-nav" id="bottom-nav" aria-label="Navegación principal">
@@ -110,6 +112,8 @@
 <script src="js/photos.js"></script>
 <script src="js/state.js"></script>
 <script src="js/muscleMap.js"></script>
+<script src="js/referenceData.js"></script>
+<script src="js/methods.js"></script>
 <script src="js/muscleManager.js"></script>
 <script src="js/volume.js"></script>
 <script src="js/charts.js"></script>
@@ -123,6 +127,7 @@
 <script src="js/backup.js"></script>
 <script src="js/help.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/paletteStudio.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

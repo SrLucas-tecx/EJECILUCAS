@@ -65,12 +65,21 @@ const Volume = (() => {
     const acc = {};
     const slot = id => (acc[id] = acc[id] || { id, direct: 0, indirect: 0, days: [] });
 
+    const intens = { drops: 0, partials: 0, clusters: 0, overDrops: [], overPartials: [] };
     days.forEach(day => {
       const perDay = {};
       (day.exercises || []).forEach(entry => {
         const ex = Exercises.get(entry.exerciseId);
         if (!ex) return;
         const n = setsOf(entry);
+        const sets = Array.isArray(entry.targetSets) ? entry.targetSets : [];
+        const drops = sets.reduce((a, st) => a + (st.type === 'drop' ? (Number(st.drops) || 1) : 0), 0);
+        intens.drops += drops;
+        intens.partials += sets.reduce((a, st) => a + (st.type === 'partial' ? (Number(st.partials) || 0) : 0), 0);
+        intens.clusters += sets.filter(st => st.type === 'cluster' || st.type === 'rest-pause').length;
+        const nm = ex.name;
+        if (drops > ReferenceData.RULES.maxDropsPerExercise) intens.overDrops.push(nm);
+        if (sets.some(st => st.type === 'partial' && Number(st.partials) > ReferenceData.RULES.partialsAfterFailureMax)) intens.overPartials.push(nm);
         (ex.muscles || []).forEach(m => { slot(m).direct += n; perDay[m] = (perDay[m] || 0) + n; });
         (ex.secondary || []).forEach(m => { if (!(ex.muscles || []).includes(m)) slot(m).indirect += n; });
       });
@@ -107,9 +116,16 @@ const Volume = (() => {
       }
     });
 
+    intens.overDrops.forEach(nm => warnings.push({ level: 'danger', text: `${nm}: más de ${ReferenceData.RULES.maxDropsPerExercise} bajadas. Es demasiada fatiga para un solo ejercicio.` }));
+    intens.overPartials.forEach(nm => warnings.push({ level: 'danger', text: `${nm}: más de ${ReferenceData.RULES.partialsAfterFailureMax} parciales tras el fallo.` }));
+    const client = clientId ? Storage.find('clients', clientId) : null;
+    if (client && client.goal === 'Rehabilitación' && (intens.drops || intens.partials || intens.clusters)) {
+      warnings.push({ level: 'warn', text: 'Hay series con intensificadores y el objetivo es rehabilitación: conviene evitarlos y trabajar con supervisión profesional.' });
+    }
+
     const used = new Set(rows.map(r => r.id));
     const untrained = MuscleMap.groups().flatMap(g => g.muscles).filter(id => !used.has(id));
-    return { targets, rows, warnings, untrained, days: days.length };
+    return { targets, rows, warnings, untrained, intensifiers: intens, days: days.length };
   }
 
   /* ---------------- Panel (se usa en el constructor de rutina) ---------------- */
@@ -176,6 +192,7 @@ const Volume = (() => {
               ${a.warnings.map(w => `<div class="vol-warning is-${w.level}">${esc(w.text)}</div>`).join('')}
               <p class="text-muted" style="font-size:var(--fs-xs); margin:4px 0 0;">${Help.term('volumenbasura', '¿Qué es el volumen basura?')}</p>
             </div>` : ''}
+          ${(a.intensifiers.drops || a.intensifiers.partials || a.intensifiers.clusters) ? `<p class="text-muted vol-untrained">🔥 Intensificadores (no suman series extra):${a.intensifiers.clusters ? ` ${a.intensifiers.clusters} cluster / rest-pause (cada uno cuenta como 1 serie)` : ''}${a.intensifiers.drops ? `${a.intensifiers.clusters ? ',' : ''} ${a.intensifiers.drops} bajada${a.intensifiers.drops === 1 ? '' : 's'} (aparte)` : ''}${a.intensifiers.partials ? `${a.intensifiers.clusters || a.intensifiers.drops ? ',' : ''} ${a.intensifiers.partials} parciales` : ''}.</p>` : ''}
           ${a.untrained.length && a.rows.length ? `<p class="text-muted vol-untrained">Sin trabajo en esta rutina: ${a.untrained.map(id => esc(MuscleMap.muscleLabel(id))).join(', ')}.</p>` : ''}
           <details class="vol-settings" ${settingsOpen ? 'open' : ''}>
             <summary>⚙️ Ajustar referencias de este cliente</summary>
@@ -213,5 +230,5 @@ const Volume = (() => {
     });
   }
 
-  return { RANGE, DEFAULTS, INDIRECT_WEIGHT, targetsFor, analyze, panelHtml, wirePanel };
+  return { RANGE, DEFAULTS, INDIRECT_WEIGHT, targetsFor, metricOf, analyze, panelHtml, wirePanel };
 })();

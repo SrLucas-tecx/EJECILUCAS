@@ -25,11 +25,11 @@ const UI = (() => {
 
   function switchTab(tab) {
     State.setTab(tab);
-    document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.nav-pill[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.bn-item[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.getElementById('page-title').textContent = TAB_TITLES[tab] || '';
     renderCurrentTab();
-    document.querySelector('.page-content')?.scrollTo({ top: 0, behavior: 'instant' in document.documentElement.style ? 'instant' : 'auto' });
-    if (window.innerWidth <= 860) document.querySelector('.app-layout').classList.remove('sidebar-open');
+    window.scrollTo({ top: 0, behavior: 'instant' in document.documentElement.style ? 'instant' : 'auto' });
   }
 
   function renderCurrentTab() {

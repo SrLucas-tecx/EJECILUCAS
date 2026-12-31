@@ -50,7 +50,14 @@ const Utils = (() => {
   }
 
   function initials(name = '') {
-    return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('');
+    return String(name)
+      .trim()
+      .split(/\s+/)
+      .map(word => word.replace(/[^a-zA-ZÀ-ÿ0-9]/g, '')[0] || '')
+      .filter(Boolean)
+      .slice(0, 2)
+      .join('')
+      .toUpperCase() || '?';
   }
 
   function clamp(n, min, max) {
