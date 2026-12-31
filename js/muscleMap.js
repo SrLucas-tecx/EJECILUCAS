@@ -268,14 +268,14 @@ const MuscleMap = (() => {
   }
 
   // Imagen de fondo + tamaño natural (viewBox) + zonas clicables por género/vista.
-  // Las imágenes viven en la RAÍZ del proyecto (junto a index.html), sin carpeta.
+  // Las imágenes de referencia se guardan en assets/imagenes.
   // Nota: las zonas son deliberadamente generosas (con margen extra) — el mapa es
   // para EJEMPLIFICAR qué músculo se trabaja, no un diagrama médico de precisión,
   // así que se prioriza que sea fácil de tocar sobre que el borde calce exacto.
   const ASSETS = {
     male: {
       front: {
-        src: 'Frente_H.png', w: 501, h: 900,
+        src: 'assets/imagenes/Frente_H.png', w: 501, h: 900,
         zones: [
           ['hombro-frontal', 'ellipse', { cx: 138, cy: 146, rx: 46, ry: 42 }],
           ['hombro-frontal', 'ellipse', { cx: 363, cy: 146, rx: 46, ry: 42 }],
@@ -292,7 +292,7 @@ const MuscleMap = (() => {
         ]
       },
       back: {
-        src: 'Espalada_H.png', w: 478, h: 899,
+        src: 'assets/imagenes/Espalada_H.png', w: 478, h: 899,
         zones: [
           ['trapecio', 'rect', { x: 165, y: 75, w: 148, h: 90, rx: 22 }],
           ['hombro-posterior', 'ellipse', { cx: 134, cy: 146, rx: 44, ry: 42 }],
@@ -311,7 +311,7 @@ const MuscleMap = (() => {
     },
     female: {
       front: {
-        src: 'Frente_M.png', w: 300, h: 900,
+        src: 'assets/imagenes/Frente_M.png', w: 300, h: 900,
         zones: [
           ['hombro-frontal', 'ellipse', { cx: 80, cy: 172, rx: 32, ry: 31 }],
           ['hombro-frontal', 'ellipse', { cx: 216, cy: 172, rx: 32, ry: 31 }],
@@ -328,7 +328,7 @@ const MuscleMap = (() => {
         ]
       },
       back: {
-        src: 'Espalda_M.png', w: 305, h: 900,
+        src: 'assets/imagenes/Espalda_M.png', w: 305, h: 900,
         zones: [
           ['trapecio', 'rect', { x: 91, y: 100, w: 126, h: 68, rx: 18 }],
           ['hombro-posterior', 'ellipse', { cx: 81, cy: 174, rx: 32, ry: 31 }],
