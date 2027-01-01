@@ -87,15 +87,6 @@ const Progress = (() => {
           <div class="stat-card"><span>Registros</span><strong>${logs.length}</strong></div>
         </div>
 
-        <section class="progress-focus">
-          <div><h3>Enfoque del progreso</h3><p class="text-muted">Pequeños pasos, grandes resultados.</p></div>
-          <div class="t16-box" role="img" aria-label="Animación de Fuerza, Técnica, Constancia y Progreso">
-            <div class="t16-spot">
-              <b>Fuerza</b><b>Técnica</b><b>Constancia</b><b>Progreso</b>
-            </div>
-          </div>
-        </section>
-
         ${beforeAfterMarkup(c)}
         ${activityMapMarkup(c)}
 

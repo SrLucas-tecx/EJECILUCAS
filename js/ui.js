@@ -24,9 +24,22 @@ const UI = (() => {
     </div>`;
   }
 
+  function positionTopnavIndicator() {
+    const nav = document.querySelector('.topnav');
+    const active = nav && nav.querySelector('.nav-pill.active');
+    const indicator = nav && nav.querySelector('.seg-pill');
+    if (!active || !indicator) return;
+
+    indicator.style.width = `${active.offsetWidth}px`;
+    indicator.style.transform = `translateX(${active.offsetLeft - 4}px)`;
+  }
+
+  window.addEventListener('resize', positionTopnavIndicator);
+
   function switchTab(tab) {
     State.setTab(tab);
     document.querySelectorAll('.nav-pill[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    positionTopnavIndicator();
     document.querySelectorAll('.bn-item[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.getElementById('page-title').textContent = TAB_TITLES[tab] || '';
     renderCurrentTab();
@@ -386,9 +399,161 @@ const UI = (() => {
   let onConfirmHandler = null;
   let modalStack = [];
   let currentModalOpts = null;
+  let modalStepper = null;
+
+  const MODAL_FIELD_SELECTOR = [
+    'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=search])',
+    'select',
+    'textarea'
+  ].join(',');
+  const MODAL_PRIMARY_FIELD_SELECTOR = [
+    'input:not([type]):not([type=hidden])',
+    'input[type=text],input[type=email],input[type=tel],input[type=number]',
+    'input[type=date],input[type=time],input[type=url],input[type=password]',
+    'select',
+    'textarea'
+  ].join(',');
+
+  function clearModalStepper() {
+    if (!modalStepper) return;
+    modalStepper.observer?.disconnect();
+    modalStepper.opts.stepperIndex = modalStepper.index;
+    modalStepper.units.forEach(unit => {
+      if (unit.element.isConnected) {
+        unit.element.hidden = unit.wasHidden;
+        unit.element.style.display = unit.display;
+      }
+    });
+    modalStepper.indicator.remove();
+    const previous = document.getElementById('modal-step-prev');
+    if (previous) previous.hidden = true;
+    document.getElementById('modal-confirm').textContent = modalStepper.confirmLabel;
+    modalStepper = null;
+  }
+
+  function modalFieldGroups(bodyHost) {
+    const candidates = [bodyHost, ...bodyHost.querySelectorAll('*')];
+    let bestGroups = [];
+
+    candidates.forEach(candidate => {
+      const groups = [...candidate.children].filter(child =>
+        !child.hidden && child.style.display !== 'none'
+        && (child.classList.contains('field') || child.matches(MODAL_FIELD_SELECTOR) || child.querySelector(MODAL_FIELD_SELECTOR)));
+      if (groups.length > bestGroups.length) bestGroups = groups;
+    });
+    return bestGroups;
+  }
+
+  function renderModalStepper() {
+    if (!modalStepper) return;
+    const { pages, index, indicator, confirmLabel } = modalStepper;
+
+    modalStepper.units.forEach(unit => {
+      const hidden = unit.wasHidden || !pages[index].includes(unit.element);
+      unit.element.hidden = hidden;
+      unit.element.style.display = hidden ? 'none' : unit.display;
+    });
+    indicator.setAttribute('aria-label', `Paso ${index + 1} de ${pages.length}`);
+    indicator.innerHTML = pages.map((_, pageIndex) => `
+      ${pageIndex ? `<span class="step-line ${pageIndex <= index ? 'filled' : ''}" aria-hidden="true"><span class="step-line-fill"></span></span>` : ''}
+      <span class="step ${pageIndex < index ? 'done' : ''} ${pageIndex === index ? 'active' : ''}" ${pageIndex === index ? 'aria-current="step"' : ''}>
+        <span class="step-circle">${pageIndex + 1}</span>
+      </span>`).join('');
+
+    const previous = document.getElementById('modal-step-prev');
+    previous.hidden = index === 0;
+    document.getElementById('modal-confirm').textContent = index === pages.length - 1 ? confirmLabel : 'Siguiente';
+  }
+
+  function refreshModalStepper() {
+    if (!modalStepper) return;
+    const currentIndex = modalStepper.index;
+    modalStepper.units.forEach(unit => {
+      if (unit.element.isConnected) {
+        unit.element.hidden = unit.wasHidden;
+        unit.element.style.display = unit.display;
+      }
+    });
+    const bodyHost = document.getElementById('modal-body');
+    if (!bodyHost.querySelector(MODAL_PRIMARY_FIELD_SELECTOR)) {
+      clearModalStepper();
+      return;
+    }
+    const groups = modalFieldGroups(bodyHost);
+    if (groups.length < 2) {
+      clearModalStepper();
+      return;
+    }
+
+    const pageCount = Math.min(5, Math.max(2, Math.ceil(groups.length / 3)));
+    const groupsPerPage = Math.ceil(groups.length / pageCount);
+    modalStepper.units = groups.map(element => ({
+      element,
+      wasHidden: element.hidden,
+      display: element.style.display
+    }));
+    modalStepper.pages = Array.from({ length: pageCount }, (_, pageIndex) =>
+      groups.slice(pageIndex * groupsPerPage, (pageIndex + 1) * groupsPerPage));
+    modalStepper.index = Math.min(currentIndex, pageCount - 1);
+    renderModalStepper();
+  }
+
+  function setupModalStepper(opts) {
+    if (opts.hideFooter || !currentModalOpts || currentModalOpts !== opts) return;
+    const bodyHost = document.getElementById('modal-body');
+    if (!bodyHost.querySelector(MODAL_PRIMARY_FIELD_SELECTOR)) return;
+    const groups = modalFieldGroups(bodyHost);
+    if (groups.length < 2) return;
+
+    const pageCount = Math.min(5, Math.max(2, Math.ceil(groups.length / 3)));
+    const groupsPerPage = Math.ceil(groups.length / pageCount);
+    const indicator = document.createElement('div');
+    indicator.className = 'stepper-pill';
+    indicator.setAttribute('role', 'group');
+    indicator.setAttribute('aria-label', 'Progreso del formulario');
+    indicator.setAttribute('aria-live', 'polite');
+    document.getElementById('modal').insertBefore(indicator, bodyHost);
+
+    modalStepper = {
+      opts,
+      index: Math.min(Number(opts.stepperIndex) || 0, pageCount - 1),
+      pages: Array.from({ length: pageCount }, (_, pageIndex) =>
+        groups.slice(pageIndex * groupsPerPage, (pageIndex + 1) * groupsPerPage)),
+      units: groups.map(element => ({
+        element,
+        wasHidden: element.hidden,
+        display: element.style.display
+      })),
+      indicator,
+      confirmLabel: opts.confirmLabel || 'Guardar',
+      observer: null
+    };
+    renderModalStepper();
+
+    if (window.MutationObserver) {
+      modalStepper.observer = new MutationObserver(refreshModalStepper);
+      modalStepper.observer.observe(bodyHost, { childList: true, subtree: true });
+    }
+  }
+
+  function validateModalStep() {
+    if (!modalStepper) return true;
+    const controls = modalStepper.pages[modalStepper.index]
+      .flatMap(group => [...group.querySelectorAll(MODAL_FIELD_SELECTOR)])
+      .filter(control => !control.disabled && control.getClientRects().length);
+    for (const control of controls) {
+      if (!control.checkValidity()) {
+        control.reportValidity();
+        control.focus();
+        return false;
+      }
+    }
+    return true;
+  }
 
   function applyModal(opts) {
     const { title, body, bodyEl, confirmLabel = 'Guardar', hideFooter = false, wide = false, onConfirm } = opts;
+    clearModalStepper();
     const modal = document.getElementById('modal');
     const bodyHost = document.getElementById('modal-body');
     modal.classList.toggle('modal-wide', !!wide);
@@ -412,6 +577,7 @@ const UI = (() => {
     overlay.classList.add('open');
     document.body.classList.add('modal-open');
     if (opts.onOpen) opts.onOpen();
+    setupModalStepper(opts);
   }
 
   function closeModal() {
@@ -420,8 +586,10 @@ const UI = (() => {
     if (modalStack.length) {
       applyModal(modalStack.pop());
       if (closing && closing.onClose) closing.onClose();
+      setupModalStepper(currentModalOpts);
       return;
     }
+    clearModalStepper();
     overlay.classList.remove('open');
     document.body.classList.remove('modal-open');
     currentModalOpts = null;
@@ -440,9 +608,22 @@ const UI = (() => {
 
   function initModal() {
     document.getElementById('modal-cancel').addEventListener('click', closeModal);
+    document.getElementById('modal-step-prev').addEventListener('click', () => {
+      if (!modalStepper || modalStepper.index === 0) return;
+      modalStepper.index--;
+      renderModalStepper();
+    });
     document.getElementById('modal-cancel-x').addEventListener('click', closeModal);
     document.getElementById('modal-overlay').addEventListener('click', e => { if (e.target.id === 'modal-overlay') closeModal(); });
     document.getElementById('modal-confirm').addEventListener('click', () => {
+      if (modalStepper) {
+        if (!validateModalStep()) return;
+        if (modalStepper.index < modalStepper.pages.length - 1) {
+          modalStepper.index++;
+          renderModalStepper();
+          return;
+        }
+      }
       const result = onConfirmHandler ? onConfirmHandler() : true;
       if (result !== false) closeModal();
     });

@@ -280,8 +280,8 @@ textarea{ resize:vertical; width:100%; }
 .activity-day.active{ background:var(--color-accent); color:#fff; }
 .activity-day.trained:not(.active) strong{ color:var(--color-success); }
 .activity-map-grid{ display:grid; grid-template-columns:minmax(240px,1.1fr) minmax(260px,.9fr); gap:var(--space-4); align-items:center; }
-.activity-map-stage{ height:320px; display:flex; justify-content:center; align-items:center; background:radial-gradient(circle at 50% 20%, rgba(94,234,212,.12), transparent 38%), var(--color-bg-elevated); border-radius:var(--radius-md); overflow:hidden; }
-.activity-map-stage .mm-sasha-svg{ width:100%; height:100%; }
+.activity-map-stage{ position:relative; height:320px; display:flex; justify-content:center; align-items:center; background:radial-gradient(circle at 50% 20%, rgba(94,234,212,.12), transparent 38%), var(--color-bg-elevated); border-radius:var(--radius-md); overflow:hidden; }
+.activity-map-stage .mm-sasha-svg{ position:absolute; inset:0; width:100%; height:100%; }
 .activity-detail{ min-height:220px; border:1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-4); background:var(--color-bg-elevated); }
 .activity-detail h4{ margin:0 0 var(--space-3); }
 .activity-exercise{ display:flex; justify-content:space-between; gap:8px; border-top:1px solid var(--color-border); padding:10px 0; font-size:var(--fs-sm); }
@@ -298,21 +298,9 @@ textarea{ resize:vertical; width:100%; }
 @media(max-width:760px){ .activity-map-header{ flex-direction:column; } .activity-week{ width:100%; } .activity-map-grid{ grid-template-columns:1fr; } .activity-map-stage{ height:280px; } }
 .mm-legend{ display:flex; flex-wrap:wrap; gap:4px; justify-content:center; min-height:22px; }
 
-.progress-focus{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); margin-top:var(--space-4); padding:var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-bg-card); }
-.progress-focus h3{ margin:0; }
-.progress-focus p{ margin:4px 0 0; }
-.t16-box{ position:relative; overflow:hidden; width:min(100%, 300px); height:200px; flex:0 0 300px; border-radius:14px; background:radial-gradient(circle at 50% 0%, rgba(99,102,241,.14), transparent 58%), rgb(11,11,18); color:rgb(244,244,245); display:grid; place-items:center; font-family:var(--font-sans,system-ui,-apple-system,sans-serif); user-select:none; border:1px solid rgba(255,255,255,.06); }
-.t16-spot{ width:224px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-.t16-spot b{ height:54px; border-radius:10px; background:rgb(23,23,36); border:1px solid rgba(255,255,255,.08); display:grid; place-items:center; font-size:11px; color:rgb(161,161,170); transition:transform .2s,border-color .2s,color .2s; animation:4s ease 0s infinite normal none running t16SpotCycle; }
-.t16-spot b:nth-child(2){ animation-delay:1s; }
-.t16-spot b:nth-child(3){ animation-delay:2s; }
-.t16-spot b:nth-child(4){ animation-delay:3s; }
-@keyframes t16SpotCycle{ 0%,24%,100%{ transform:scale(1); border-color:rgba(255,255,255,.08); color:rgb(161,161,170); box-shadow:none; } 8%,18%{ transform:translateY(-3px) scale(1.05); border-color:rgb(129,140,248); color:rgb(255,255,255); box-shadow:rgba(99,102,241,.35) 0 10px 24px; } }
-@media(max-width:600px){ .progress-focus{ align-items:flex-start; flex-direction:column; } .t16-box{ flex:0 0 180px; width:100%; height:180px; } }
-
 /* ---------------- Selector de músculo por campo (Brazo/Torso/Pierna) ---------------- */
 .mf-panel{ border:1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-3); background:var(--color-bg-card); }
-.mf-filter-panel{ border:1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-3); background:var(--color-bg-card); margin-bottom:var(--space-3); }
+.mf-filter-panel{ margin-bottom:var(--space-3); }
 .mf-picker{ display:flex; flex-direction:column; gap:var(--space-3); }
 .mf-group-label{ font-size:var(--fs-xs); font-weight:700; color:var(--color-text-muted); margin-bottom:6px; }
 .mf-group-items{ display:flex; flex-wrap:wrap; gap:6px; }
